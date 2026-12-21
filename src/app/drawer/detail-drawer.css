@@ -1,0 +1,23 @@
+:host { display: contents; }
+.drawer {
+  position: fixed; z-index: 30; top: 0; right: 0; bottom: 0;
+  width: var(--drawer-w);
+  display: flex; flex-direction: column;
+  background: #14161a; color: #efece4;
+  border-left: 1px solid rgb(255 255 255 / 0.14);
+  box-shadow: -1.5rem 0 3rem rgb(0 0 0 / 0.45);
+  transform: translateX(104%);
+  visibility: hidden;
+  transition: transform 0.42s cubic-bezier(0.2, 0.75, 0.2, 1), visibility 0s linear 0.42s;
+  will-change: transform;
+  font: 16px/1.5 var(--font);
+}
+:host(.open) .drawer { transform: none; visibility: visible; transition-delay: 0s; }
+.drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.25rem 1.5rem 1rem; border-bottom: 1px solid rgb(255 255 255 / 0.12); }
+h2 { margin: 0; font: 600 1.6rem/1.15 var(--font); overflow-wrap: anywhere; }
+h2:focus { outline: none; }
+.close { flex: none; min-width: 2.75rem; min-height: 2.75rem; display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.9rem; background: transparent; color: inherit; border: 1px solid rgb(255 255 255 / 0.3); border-radius: 99rem; font: inherit; cursor: pointer; }
+.close:hover { border-color: #f0b95f; }
+.close:focus-visible, .drawer-body:focus-visible, :host ::ng-deep a:focus-visible { outline: 3px solid #f0b95f; outline-offset: 2px; }
+.drawer-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 1.25rem 1.5rem 3rem; scrollbar-width: thin; }
+@media (prefers-reduced-motion: reduce) { .drawer { transition-duration: 0s; transition-delay: 0s; } }

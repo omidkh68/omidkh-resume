@@ -1,0 +1,30 @@
+<nav [attr.aria-label]="t().skipLink">
+  <button type="button" class="skip-link" (click)="skipToContent()">{{ t().skipLink }}</button>
+</nav>
+
+<div class="flat-slot" #slot>
+  <app-screen [flat]="!scene.active()" [phone]="scene.active() && prefs.device() === 'phone'" [overview]="scene.active() && scene.overview()" />
+  @if (scene.active() && prefs.device() === 'laptop') {
+    <app-screen #companion [phone]="true" [companion]="true" [overview]="scene.overview()" />
+  }
+</div>
+
+@if (showCanvas()) {
+  <ng-container *ngComponentOutlet="canvasCmp(); inputs: canvasInputs()" />
+}
+
+@if (scene.showing3dLoader()) {
+  <div class="loader" role="status" aria-live="polite">
+    <p>{{ t().scene.loading }}</p>
+  </div>
+}
+
+@if (scene.failure(); as why) {
+  <div class="notice" role="status">
+    <p>{{ t().scene.unavailable }} {{ t().scene.reasons[why] }}</p>
+    <button type="button" (click)="retry()">{{ t().scene.retry }}</button>
+  </div>
+}
+
+<app-viewport-controls />
+<app-detail-drawer />

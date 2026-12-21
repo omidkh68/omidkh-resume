@@ -1,0 +1,223 @@
+/* Bespoke portfolio display UI. All sizes in em so the layout scales with one base font-size. */
+app-screen {
+  --ink: #efece4;
+  --muted: #b3b0a6;
+  --panel: rgb(255 255 255 / 0.045);
+  --line: rgb(255 255 255 / 0.13);
+  --accent: #f0b95f;
+  --accent-2: #6fc7bd;
+  --display: var(--font);
+  --body: var(--font);
+
+  display: block;
+  position: relative;
+  box-sizing: border-box;
+  overflow: hidden;
+  container: screen / inline-size;
+  font: 16px/1.45 var(--body);
+  color: var(--ink);
+  background:
+    radial-gradient(90em 60em at 15% -10%, #26303a 0%, transparent 55%),
+    radial-gradient(70em 50em at 100% 110%, #2b2217 0%, transparent 55%),
+    #0e1013;
+  border-radius: 0.5em;
+}
+app-screen.flat {
+  user-select: text; /* the HTML fallback is a normal page; only the 3D scene blocks selection */
+  font-size: 16px;
+  min-height: 100dvh;
+  overflow: visible;
+  border-radius: 0;
+}
+
+app-screen *, app-screen *::before, app-screen *::after { box-sizing: border-box; }
+app-screen button { font: inherit; color: inherit; cursor: pointer; }
+app-screen :focus-visible { outline: 0.19em solid var(--accent); outline-offset: 0.15em; border-radius: 0.3em; }
+app-screen h1, app-screen h2, app-screen h3 { font-family: var(--display); font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+app-screen p { margin: 0; }
+app-screen ul, app-screen ol { list-style: none; margin: 0; padding: 0; }
+
+app-screen .screen-inner { height: 100%; display: flex; flex-direction: column; max-width: 90em; margin-inline: auto; }
+app-screen.flat .screen-inner { min-height: 100dvh; }
+
+.tag {
+  display: inline-block;
+  font: 600 0.68em/1 var(--body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  border: 1px dashed currentColor;
+  border-radius: 99em;
+  padding: 0.35em 0.7em;
+  width: fit-content;
+}
+.placeholder { font-style: italic; color: var(--muted); }
+
+/* ---------- Intro ---------- */
+app-intro { flex: 1; align-content: center; display: grid; grid-template-columns: 26em 1fr; gap: 3.2em; align-items: center; padding: 3em 3.8em; }
+.intro-profile { display: grid; gap: 1.4em; }
+.portrait { position: relative; width: 11em; aspect-ratio: 1; color: var(--ink); }
+.portrait svg { width: 100%; height: 100%; display: block; }
+.portrait .tag { position: absolute; inset-inline-start: 0.6em; bottom: 0.6em; background: #0e1013; }
+.eyebrow { font-size: 0.78em; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-2); margin-bottom: 0.8em; }
+.identity h1 { font-size: 3.1em; line-height: 1.05; }
+.identity h1:focus { outline: none; }
+.role { font-size: 1.3em; margin-top: 0.5em; color: var(--ink); }
+.chips { display: flex; flex-wrap: wrap; gap: 0.5em; margin-top: 1.1em; }
+.chips li { border: 1px solid var(--line); border-radius: 99em; padding: 0.35em 0.9em; font-size: 0.9em; background: var(--panel); }
+
+.intro-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1em; }
+.nav-card {
+  position: relative; display: grid; gap: 0.35em; align-content: end; text-align: start;
+  min-height: 11em; padding: 1.3em 1.4em;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 1em;
+  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+.nav-card:hover { transform: translateY(-0.2em); border-color: var(--accent); background: rgb(240 185 95 / 0.09); }
+.nav-index { position: absolute; top: 1.1em; inset-inline-start: 1.4em; font-size: 0.85em; color: var(--accent); letter-spacing: 0.12em; }
+.nav-label { font: 600 1.7em/1.1 var(--display); }
+.nav-blurb { color: var(--muted); font-size: 0.95em; }
+.nav-arrow { position: absolute; top: 1em; inset-inline-end: 1.3em; font-size: 1.4em; color: var(--accent); }
+
+/* ---------- Section frame ---------- */
+.screen-top { display: flex; align-items: center; justify-content: space-between; gap: 1em; flex-wrap: wrap; padding: 1.1em 2.6em; border-bottom: 1px solid var(--line); }
+.brand { margin: 0; display: flex; align-items: center; gap: 0.8em; font: 600 1em var(--display); letter-spacing: 0.04em; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0.4em; }
+.tab { background: transparent; border: 1px solid transparent; border-radius: 99em; padding: 0.55em 1.1em; color: var(--muted); transition: color 0.15s, background 0.15s; }
+.tab:hover { color: var(--ink); background: var(--panel); }
+.tab[aria-current='page'] { color: #14110a; background: var(--accent); font-weight: 600; }
+.screen-body { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; scrollbar-color: #555 transparent; padding: 2em 2.6em 2.6em; }
+app-screen.flat .screen-body { overflow: visible; }
+.view { animation: view-in 0.38s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.view h1 { font-size: 2.6em; line-height: 1.1; }
+.view h1:focus { outline: none; }
+.lede { color: var(--muted); margin: 0.4em 0 1.6em; font-size: 1.05em; }
+.empty { border: 1px dashed var(--line); border-radius: 1em; padding: 2.2em; color: var(--muted); max-width: 40em; }
+@keyframes view-in { from { opacity: 0; transform: translateY(0.8em); } }
+
+/* ---------- Cards, grids ---------- */
+.card-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2em; }
+.contact-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.2em; }
+.timeline { display: grid; gap: 1em; border-inline-start: 2px solid var(--line); padding-inline-start: 1.4em; max-width: 52em; }
+.card {
+  display: grid; gap: 0.5em; align-content: start; width: 100%; height: 100%; text-align: start;
+  padding: 1em; background: var(--panel); border: 1px solid var(--line); border-radius: 0.9em;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+.card:hover { transform: translateY(-0.18em); border-color: var(--accent); }
+.card-media { display: grid; place-items: center; aspect-ratio: 16 / 10; border-radius: 0.6em; overflow: hidden; background: rgb(255 255 255 / 0.04); }
+.card-media.empty { border: 1px dashed var(--line); }
+.card-media img { width: 100%; height: 100%; object-fit: cover; }
+.media-label { color: var(--muted); font-size: 0.85em; letter-spacing: 0.08em; text-transform: uppercase; }
+.card-title { font: 600 1.25em/1.2 var(--display); }
+.card-sub { color: var(--accent-2); }
+.card-meta { color: var(--accent); font-size: 0.85em; letter-spacing: 0.08em; text-transform: uppercase; }
+.card-text { color: var(--muted); font-size: 0.95em; }
+.skill-groups { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.6em 2em; }
+.skill-group h2 { font-size: 1.3em; display: flex; flex-wrap: wrap; align-items: center; gap: 0.6em; margin-bottom: 0.7em; }
+.skill-list { display: flex; flex-wrap: wrap; gap: 0.5em; }
+.pill { background: var(--panel); border: 1px solid var(--line); border-radius: 99em; padding: 0.5em 1.1em; transition: border-color 0.2s; }
+.pill:hover { border-color: var(--accent); }
+
+/* ---------- Narrow screens (compact 3D, tablets, phones in HTML view) ---------- */
+@container screen (max-width: 900px) {
+  app-intro { grid-template-columns: 1fr; gap: 1.2em; padding: 1.4em 1.4em; align-content: center; }
+  .intro-profile { grid-template-columns: auto 1fr; align-items: center; gap: 1em; }
+  .portrait { width: 5.2em; }
+  .portrait .tag { display: none; }
+  .eyebrow { margin-bottom: 0.4em; font-size: 0.7em; }
+  .identity h1 { font-size: 1.8em; }
+  .role { font-size: 1em; margin-top: 0.3em; }
+  .chips { margin-top: 0.6em; }
+  .chips li { font-size: 0.8em; padding: 0.25em 0.7em; }
+  .nav-card { min-height: 5.4em; padding: 0.8em 1em; }
+  .nav-index, .nav-blurb { display: none; }
+  .nav-label { font-size: 1.15em; }
+  .nav-arrow { top: 0.7em; inset-inline-end: 0.9em; font-size: 1.1em; }
+  .intro-nav { gap: 0.7em; }
+  .screen-top { padding: 0.7em 1em; }
+  .brand .tag { display: none; }
+  .tab { padding: 0.45em 0.8em; font-size: 0.9em; }
+  .screen-body { padding: 1em 1em 1.6em; }
+  .view h1 { font-size: 1.8em; }
+  .card-grid, .contact-list, .skill-groups { grid-template-columns: 1fr 1fr; }
+}
+@container screen (max-width: 560px) {
+  .card-grid, .contact-list, .skill-groups { grid-template-columns: 1fr; }
+  app-intro { padding: 1.2em 1em; }
+}
+/* Roomy HTML-view phones: restore the secondary text hidden for the tiny 3D display. */
+app-screen.flat .nav-blurb { display: block; }
+@container screen (min-width: 901px) { app-screen.flat .screen-body { padding-inline: 2.6em; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .view { animation: none; }
+  .nav-card, .card, .tab, .pill { transition: none; }
+  .nav-card:hover, .card:hover { transform: none; }
+}
+
+/* ---------- Phone display (402 x 874 pt iPhone 17 Pro) ---------- */
+app-screen.phone { font-size: 15px; border-radius: 54px; }
+app-screen.phone .screen-inner { padding: 3.7em 0 1.4em; }
+app-screen.phone app-intro { grid-template-rows: auto 1fr; align-content: stretch; gap: 1.4em; padding: 0.6em 1.4em 0; }
+app-screen.phone .intro-profile { grid-template-columns: 1fr; gap: 0.9em; align-items: start; justify-items: start; }
+app-screen.phone .portrait { width: 5em; }
+app-screen.phone .eyebrow { display: block; font-size: 0.68em; margin-bottom: 0.5em; }
+app-screen.phone .identity h1 { font-size: 2.15em; }
+app-screen.phone .role { font-size: 1.05em; }
+app-screen.phone .chips { display: flex; margin-top: 0.8em; }
+app-screen.phone .chips li { font-size: 0.8em; }
+app-screen.phone .intro-nav { grid-template-columns: 1fr; grid-auto-rows: 1fr; gap: 0.7em; }
+app-screen.phone .nav-card { min-height: 0; padding: 0.7em 1.1em; align-content: center; }
+app-screen.phone .nav-index { display: block; top: 0.8em; font-size: 0.75em; }
+app-screen.phone .nav-blurb { display: block; font-size: 0.85em; }
+app-screen.phone .nav-arrow { top: 50%; transform: translateY(-50%); font-size: 1.3em; }
+app-screen.phone .nav-label { font-size: 1.35em; margin-top: 0.7em; }
+app-screen.phone .screen-top { padding: 0.4em 1em 0.8em; flex-wrap: nowrap; gap: 0.5em; }
+app-screen.phone .brand { display: none; }
+app-screen.phone .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; width: 100%; }
+app-screen.phone .tab { white-space: nowrap; padding: 0.5em 0.95em; }
+app-screen.phone .screen-body { padding: 1em 1.2em 1.4em; }
+app-screen.phone .view h1 { font-size: 1.9em; }
+
+/* ---------- Overview density (wide camera shot) ----------
+   The element keeps its 1280x800 / 402x874 pixel size; only the base font-size changes, so every em-based
+   measure scales together and the change animates with the camera instead of jumping. */
+app-screen { transition: font-size 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
+app-screen .secondary { transition: opacity 0.5s ease, max-height 0.7s ease, margin 0.7s ease; max-height: 12em; }
+app-screen.overview:not(.flat) { font-size: 32px; }
+app-screen.overview .placeholder { font-style: normal; color: var(--ink); }
+app-screen.overview .role.placeholder { color: var(--muted); }
+app-screen.overview .secondary { opacity: 0; max-height: 0; margin-block: 0; overflow: hidden; pointer-events: none; padding-block: 0; border-width: 0; }
+app-screen.overview .nav-index { opacity: 0; }
+app-screen.overview app-intro { grid-template-columns: 0.9fr 1.1fr; gap: 1.4em; padding: 1.5em 1.7em; }
+app-screen.overview .portrait { width: 6.6em; }
+app-screen.overview .portrait .tag { display: none; }
+app-screen.overview .identity h1 { font-size: 1.9em; line-height: 1.1; }
+app-screen.overview .role { font-size: 1.15em; }
+app-screen.overview .nav-card { min-height: 5.2em; padding: 0.6em 0.8em; align-content: center; border-color: rgb(255 255 255 / 0.22); background: rgb(255 255 255 / 0.085); }
+app-screen.overview .nav-label { font-size: 1.15em; font-weight: 700; line-height: 1.2; }
+app-screen.overview .nav-arrow { font-size: 1.1em; }
+app-screen.overview.phone:not(.flat) { font-size: 24px; }
+app-screen.overview.phone app-intro { grid-template-columns: 1fr; padding: 0.5em 1.2em 0; gap: 1em; }
+app-screen.overview.phone .portrait { width: 4.6em; }
+app-screen.overview.phone .identity h1 { font-size: 1.7em; }
+app-screen.overview.phone .nav-card { min-height: 0; padding: 0.5em 1em; }
+app-screen.overview.phone .nav-label { font-size: 1.25em; margin-top: 0; }
+@media (prefers-reduced-motion: reduce) { app-screen, app-screen .secondary { transition: none; } }
+
+/* IranSans has a smaller x-height than OpenSans: compensate so Persian reads equally large. */
+app-screen:lang(fa).overview:not(.flat) { font-size: 36px; }
+app-screen:lang(fa).overview.phone:not(.flat) { font-size: 27px; }
+
+/* ---------- Home tab + English secondary labels (Persian mode) ---------- */
+.tab { display: inline-flex; align-items: center; gap: 0.45em; }
+.tab-text { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.2; }
+.tab .alt { font: 500 0.62em/1.1 "Open Sans", system-ui, sans-serif; opacity: 0.72; letter-spacing: 0.02em; }
+.home-tab svg { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.nav-alt { font: 500 0.78em/1.1 "Open Sans", system-ui, sans-serif; color: var(--muted); letter-spacing: 0.03em; }
+app-screen.overview .nav-alt { font-size: 0.7em; }
+
+/* Laptop camera notch: keep the top strip of the physical display clear of content. */
+app-screen:not(.flat):not(.phone) .screen-inner { padding-top: 24px; }
+.nav-alt { align-self: start; unicode-bidi: isolate; }
