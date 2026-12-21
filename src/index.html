@@ -7,8 +7,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="Interactive portfolio. Content is added in a later phase.">
   <meta name="theme-color" content="#0b0908">
-  <link rel="preload" href="/fonts/opensans/OpenSans-Regular.ttf" as="font" type="font/ttf" crossorigin>
-  <link rel="preload" href="/fonts/opensans/OpenSans-SemiBold.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="fonts/opensans/OpenSans-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="fonts/opensans/OpenSans-SemiBold.ttf" as="font" type="font/ttf" crossorigin>
+  <!-- Font URLs are relative to <base href>, so the app also works under a sub-path. -->
+  <style>
+    @font-face { font-family: 'OpenSans'; font-weight: 400; font-style: normal; font-display: swap; src: url('fonts/opensans/OpenSans-Regular.ttf') format('truetype'); }
+    @font-face { font-family: 'OpenSans'; font-weight: 500; font-style: normal; font-display: swap; src: url('fonts/opensans/OpenSans-Medium.ttf') format('truetype'); }
+    @font-face { font-family: 'OpenSans'; font-weight: 600; font-style: normal; font-display: swap; src: url('fonts/opensans/OpenSans-SemiBold.ttf') format('truetype'); }
+    @font-face { font-family: 'OpenSans'; font-weight: 700; font-style: normal; font-display: swap; src: url('fonts/opensans/OpenSans-Bold.ttf') format('truetype'); }
+    @font-face { font-family: 'IranSans'; font-weight: 400; font-style: normal; font-display: swap; src: url('fonts/iransans/IRANSans-Regular.ttf') format('truetype'); }
+    @font-face { font-family: 'IranSans'; font-weight: 500; font-style: normal; font-display: swap; src: url('fonts/iransans/IRANSans-Medium.ttf') format('truetype'); }
+    @font-face { font-family: 'IranSans'; font-weight: 600 700; font-style: normal; font-display: swap; src: url('fonts/iransans/IRANSans-Bold.ttf') format('truetype'); }
+  </style>
   <link rel="icon" type="image/x-icon" href="favicon.ico">
 </head>
 <body>
