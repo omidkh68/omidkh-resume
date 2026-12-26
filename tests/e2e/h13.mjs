@@ -32,7 +32,7 @@ for (const lang of ['en', 'fa']) {
   // deep link to /home
   await page.goto(BASE + '/home'); await page.waitForFunction(() => window.__desk && window.__desk.stats().framesRendered >= 2 && !window.__desk.moving, null, { timeout: 90000 });
   await idle(page); ok(`${lang} deep link /home shows intro docked`, (await page.locator('#portfolio-screen app-intro .nav-card').count()) === 4);
-  await page.screenshot({ path: `h13-home-${lang}.png` });
+  await page.screenshot({ path: `${process.env.OUT || '.'}/h13-home-${lang}.png` });
   await ctx.close();
 }
 // fallback

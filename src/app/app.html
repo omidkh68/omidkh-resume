@@ -2,10 +2,15 @@
   <button type="button" class="skip-link" (click)="skipToContent()">{{ t().skipLink }}</button>
 </nav>
 
-<div class="flat-slot" #slot>
-  <app-screen [flat]="!scene.active()" [phone]="scene.active() && prefs.device() === 'phone'" [overview]="scene.active() && scene.overview()" />
+<div class="flat-slot" [class.has-notice]="scene.failure() !== null" #slot>
+  <app-screen
+    [flat]="!scene.active()"
+    [phone]="scene.active() && prefs.device() === 'phone'"
+    [overview]="scene.active() && scene.overview()"
+    [interactive]="!companionInUse()"
+  />
   @if (scene.active() && prefs.device() === 'laptop') {
-    <app-screen #companion [phone]="true" [companion]="true" [overview]="scene.overview()" />
+    <app-screen #companion [phone]="true" [companion]="true" [overview]="scene.overview()" [interactive]="companionInUse()" />
   }
 </div>
 
@@ -14,9 +19,7 @@
 }
 
 @if (scene.showing3dLoader()) {
-  <div class="loader" role="status" aria-live="polite">
-    <p>{{ t().scene.loading }}</p>
-  </div>
+  <app-scene-loader animate.leave="leaving" />
 }
 
 @if (scene.failure(); as why) {

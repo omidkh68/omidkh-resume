@@ -71,8 +71,8 @@ materials, textures, env map, renderer, forces context loss).
 
 ## Content boundary
 
-`content/content.model.ts` defines the types; `portfolio.content.ts` is the (empty) real data;
-`preview.fixture.ts` is flagged synthetic data shown only while `HAS_REAL_CONTENT` is false.
+`content/content.model.ts` defines the types; `portfolio.content.ts` is the bilingual CV content.
+The synthetic preview fixture was removed in Phase 1.4, when real content arrived.
 
 ## Phase 1.1 additions
 
@@ -109,3 +109,12 @@ notebook ~0.8 s, laptop ~0.2 s, iPhone ~0.1-0.2 s; steady 16.7 ms frames at idle
 (includes click/layout work, to be re-checked on real hardware); 23 draw calls, ~7.9k triangles in the wide view; 88 geometries, 27 textures, 22 programs,
 constant over 20 navigation cycles. Initial bundle 300.5 kB raw (78.8 kB transfer), lazy scene chunk 655 kB raw (143 kB transfer).
 Frame times are a 60 Hz headless rAF cadence on a desktop iGPU; they say nothing about low-end phones.
+
+## Phase 1.4 additions
+
+- `DeskView` separates `host` (which device the layout is built around) from `device` (which one the camera docks on). `SceneBridge.selected`
+  holds the desktop choice; `App.companionInUse` moves `main`, focus and the accessibility tree to the matching screen.
+- Picking runs on `click`, ignores presses that travelled, and reports `onControl` so a button inside a device screen navigates by itself.
+- `DeskRuntime.create` is async: the build yields between stages, so the progress line can paint, and can be cancelled on destroy.
+- The laptop display shape contains the notch, so the notch is bezel and cannot separate from it at any angle.
+- Lathe profiles are resampled by arc length (`smoothProfile`), giving smooth curves at 96 segments.

@@ -85,52 +85,47 @@ export class PoseCalculator {
     let dist: number;
     if (compact) {
       target = f.centre.clone();
-      const fill = aspect < 0.9 ? 0.84 : 0.76;
-      dist = fitDistance(f.width, f.height, DESK_FOV, aspect, fill) * 1.04;
+      const fill = aspect < 0.9 ? 0.9 : 0.82;
+      dist = fitDistance(f.width, f.height, DESK_FOV, aspect, fill) * 1.02;
     } else {
       // Tight product-shot framing: the MacBook screen is the focal point (about half the viewport width).
-      target = new Vector3(0.02, 0.05, 0.14);
-      dist = fitDistance(1.08, 0.74, DESK_FOV, aspect, 1);
+      target = new Vector3(0.045, 0.075, 0.1);
+      dist = fitDistance(0.95, 0.65, DESK_FOV, aspect, 1);
     }
     const dir = new Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
     return { position: target.clone().addScaledVector(dir, dist), target, up: WORLD_UP.clone(), fov: DESK_FOV };
   }
 
-  /** Mobile wide shot: the angled iPhone is the hero, MacBook and props behind it. */
+  /** Mobile wide shot: the iPhone on its stand is the hero, MacBook and props around it. */
   private phoneDesk(aspect: number): CameraPose {
-    const target = this.phoneCentre.clone().add(new Vector3(-0.012, 0.0, -0.035));
-    const az = rad(-8);
-    const el = rad(36);
+    const target = this.phoneCentre.clone().add(new Vector3(-0.012, -0.006, 0));
+    const az = rad(-9);
+    const el = rad(15);
     const fov = 34;
-    const dist = fitDistance(0.235, 0.34, fov, aspect, 1);
+    const dist = fitDistance(0.165, 0.3, fov, aspect, 1);
     const dir = new Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
     return { position: target.clone().addScaledVector(dir, dist), target, up: WORLD_UP.clone(), fov };
   }
 
-  /** Straight-on pose aligned to the display; `drawerPx` reserves room on the right (laptop only). */
+  /** Straight-on pose aligned to the display; `drawerPx` reserves room on the right for the detail drawer. */
   focus(vp: Viewport, drawerPx: number, kind: DeviceKind): CameraPose {
     const aspect = vp.width / vp.height;
     const f = this.frames[kind];
-    if (kind === 'phone') {
-      // Upright portrait: look down the screen normal, tipped 12 degrees from the user's side.
-      const fillV = Math.min(0.9, Math.max(0.68, 1 - 168 / vp.height));
-      const dist = fitDistance(f.width, f.height, PHONE_FOCUS_FOV, aspect, fillV);
-      const tilt = rad(12);
-      const dir = f.normal.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(f.up, -Math.sin(tilt));
-      return { position: f.centre.clone().addScaledVector(dir, dist), target: f.centre.clone(), up: f.up.clone(), fov: PHONE_FOCUS_FOV };
-    }
+    const phone = kind === 'phone';
+    const fov = phone ? PHONE_FOCUS_FOV : FOCUS_FOV;
     const freeAspect = Math.max(0.35, (vp.width - drawerPx) / vp.height);
-    const fill = aspect < 0.9 ? 0.97 : 0.9;
-    const dist = fitDistance(f.width, f.height, FOCUS_FOV, freeAspect, fill);
+    // The phone leaves a fixed strip for the viewport controls above and below it.
+    const fill = phone ? Math.min(0.9, Math.max(0.68, 1 - 168 / vp.height)) : aspect < 0.9 ? 0.97 : 0.9;
+    const dist = fitDistance(f.width, f.height, fov, freeAspect, fill);
     const position = f.centre.clone().addScaledVector(f.normal, dist);
     const target = f.centre.clone();
     if (drawerPx > 0) {
       const right = new Vector3().crossVectors(WORLD_UP, f.normal).normalize();
-      const shift = (drawerPx / vp.width) * dist * Math.tan(rad(FOCUS_FOV) / 2) * aspect;
+      const shift = (drawerPx / vp.width) * dist * Math.tan(rad(fov) / 2) * aspect;
       position.addScaledVector(right, shift);
       target.addScaledVector(right, shift);
     }
-    return { position, target, up: WORLD_UP.clone(), fov: FOCUS_FOV };
+    return { position, target, up: phone ? f.up.clone() : WORLD_UP.clone(), fov };
   }
 }
 

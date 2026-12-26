@@ -93,4 +93,15 @@ describe('NavigationService', () => {
     await new Promise((r) => setTimeout(r));
     expect(router.url).toBe('/');
   });
+
+  it('dock opens the device home from the desk only; an open section is kept', async () => {
+    await router.navigateByUrl('/');
+    nav.dock();
+    await new Promise((r) => setTimeout(r));
+    expect(router.url).toBe('/home');
+    await router.navigateByUrl('/skills');
+    nav.dock();
+    await new Promise((r) => setTimeout(r));
+    expect(router.url).toBe('/skills');
+  });
 });

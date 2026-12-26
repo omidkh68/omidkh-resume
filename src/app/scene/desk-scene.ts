@@ -28,6 +28,7 @@ import { disposeTree } from './dispose';
 import { bakeStudioEnvironment } from './environment';
 import { buildIphone } from './iphone';
 import { buildLaptop } from './laptop';
+import { buildPhoneStand } from './phone-stand';
 import { QualitySettings } from './quality';
 import { Steam } from './steam';
 import { blobShadowTexture, wallMaps, windowLightTexture, wispTexture, woodDetailTexture, woodMaps } from './textures';
@@ -40,9 +41,10 @@ export const PLACEMENT = {
   laptop: { x: 0, z: 0.02, ry: 0 },
   lamp: { x: 0.34, z: -0.22, ry: 0 },
   notebook: { x: -0.27, z: 0.19, ry: 0.3 },
-  mug: { x: 0.26, z: 0.12, ry: 0.5 },
+  mug: { x: 0.375, z: 0.135, ry: 0.42 },
   speaker: { x: -0.33, z: -0.2, ry: 0 },
-  phone: { x: 0.15, z: 0.235, ry: 0.72 },
+  /** The iPhone's stand; the phone itself sits in the stand's cradle. */
+  phone: { x: 0.252, z: 0.075, ry: -0.06 },
   wallZ: -0.5,
 } as const;
 
@@ -55,15 +57,41 @@ export const LOGO_URLS = { high: 'assets/angular-cafe-logo-4096.webp', other: 'a
 export interface DeskScene {
   readonly scene: Scene;
   readonly devices: Record<DeviceKind, DeviceDisplay>;
+  /** Everything that belongs to a device physically (the phone includes its stand). */
+  readonly deviceGroups: Record<DeviceKind, Object3D>;
   readonly steam: Steam;
   /** World position of the steam emitter (for visibility tests). */
   readonly steamWorld: Vector3;
   /** Animates decorative hardware lighting (HomePod top). Cheap; called with the steam clock. */
   setTime(seconds: number): void;
+  /** Loads the wallpaper for an idle laptop display (once). */
+  showIdleWallpaper(): void;
   /** Printed key legends follow the UI language. */
   setLocale(locale: Locale): Promise<void>;
   setShadowSize(size: number): void;
   dispose(): void;
+}
+
+/** Artwork for a display that hosts no live screen (the MacBook in phone layouts). */
+export const IDLE_WALLPAPER_URL = 'assets/wallpaper/landscape.webp';
+
+/** Construction stages reported while the scene is built (weights live in core/load-progress.ts). */
+export type SceneStage = 'environment' | 'surfaces' | 'room' | 'laptop' | 'phone' | 'props';
+
+export class SceneBuildCancelled extends Error {}
+
+/** Lets the browser paint (loading progress) between heavy stages; a timer keeps hidden tabs moving. */
+export function paintBreak(): Promise<void> {
+  return new Promise((resolve) => {
+    let done = false;
+    const go = () => {
+      if (done) return;
+      done = true;
+      setTimeout(resolve);
+    };
+    requestAnimationFrame(go);
+    setTimeout(go, 120);
+  });
 }
 
 /** Records a User Timing measure (visible in DevTools and read by the test harness). */
@@ -74,16 +102,34 @@ function timed<T>(name: string, fn: () => T): T {
   return r;
 }
 
-export function buildDeskScene(renderer: WebGLRenderer, quality: QualitySettings, onAssetReady: () => void): DeskScene {
+export interface DeskSceneHooks {
+  /** An optional late asset arrived: redraw. */
+  readonly onAssetReady: () => void;
+  readonly onStage: (stage: SceneStage) => void;
+  /** Checked between stages; true abandons (and frees) the half-built scene. */
+  readonly cancelled: () => boolean;
+}
+
+export async function buildDeskScene(renderer: WebGLRenderer, quality: QualitySettings, hooks: DeskSceneHooks): Promise<DeskScene> {
   const scene = new Scene();
   scene.name = 'desk-scene';
   let disposed = false;
+  const stage = async (name: SceneStage) => {
+    hooks.onStage(name);
+    await paintBreak();
+    if (!hooks.cancelled()) return;
+    disposed = true;
+    disposeTree(scene);
+    envTarget.dispose();
+    throw new SceneBuildCancelled();
+  };
 
   const envTarget: WebGLRenderTarget = timed('environment', () => bakeStudioEnvironment(renderer));
   scene.environment = envTarget.texture;
   scene.environmentIntensity = 0.85;
   const blob = blobShadowTexture();
   const ctx = { blob };
+  await stage('environment');
   const aniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
 
   // --- Lights: warm window key + cool sky fill + lamp. Reflections come from the baked studio. ----
@@ -142,6 +188,7 @@ export function buildDeskScene(renderer: WebGLRenderer, quality: QualitySettings
         roughnessFactor = clamp(roughnessFactor - detailV * 0.12, 0.2, 1.0);`,
       );
   };
+  await stage('surfaces');
   // Elevated workstation: 40 mm walnut top with eased edges on a steel frame, standing on a real floor.
   const FLOOR_Y = -0.74;
   const desk = new Mesh(new RoundedBoxGeometry(2.6, 0.04, 1.0, 4, 0.008), woodMat);
@@ -208,6 +255,8 @@ export function buildDeskScene(renderer: WebGLRenderer, quality: QualitySettings
     scene.add(panel);
   }
 
+  await stage('room');
+
   // --- Objects ----------------------------------------------------------------------------------
   const objects = new Group();
   objects.name = 'desk-objects';
@@ -230,20 +279,26 @@ export function buildDeskScene(renderer: WebGLRenderer, quality: QualitySettings
   laptopShadow.position.set(0, 0.0003, PLACEMENT.laptop.z);
   scene.add(laptopShadow);
 
+  await stage('laptop');
+
   const phone = timed('iphone', () => buildIphone());
-  phone.group.userData['device'] = 'phone';
-  place(phone.group, PLACEMENT.phone);
-  const phoneShadow = new Mesh(new PlaneGeometry(0.15, 0.22), new MeshBasicMaterial({ map: blob, transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false, color: 0x000000 }));
-  phoneShadow.rotation.set(-Math.PI / 2, 0, PLACEMENT.phone.ry);
+  const stand = timed('phone-stand', () => buildPhoneStand());
+  stand.group.userData['device'] = 'phone'; // the stand is part of the phone's click / zoom target
+  stand.cradle.add(phone.group);
+  place(stand.group, PLACEMENT.phone);
+  const phoneShadow = new Mesh(new PlaneGeometry(0.15, 0.15), new MeshBasicMaterial({ map: blob, transparent: true, opacity: 0.6, depthWrite: false, toneMapped: false, color: 0x000000 }));
+  phoneShadow.rotation.x = -Math.PI / 2;
   phoneShadow.position.set(PLACEMENT.phone.x, 0.0003, PLACEMENT.phone.z);
   scene.add(phoneShadow);
+
+  await stage('phone');
 
   const lamp = timed('lamp', () => buildLamp(ctx));
   lamp.group.scale.setScalar(1.12);
   place(lamp.group, PLACEMENT.lamp);
   // Power: outlet on the wall just above the desk, lead from the lamp foot along the desk and up to the plug.
   const outlet = buildOutlet();
-  outlet.position.set(0.6, 0.16, PLACEMENT.wallZ);
+  outlet.position.set(0.55, 0.16, PLACEMENT.wallZ);
   scene.add(outlet);
   const lampBack = new Vector3(PLACEMENT.lamp.x, 0.007, PLACEMENT.lamp.z - 0.057 * 1.12);
   scene.add(
@@ -251,12 +306,12 @@ export function buildDeskScene(renderer: WebGLRenderer, quality: QualitySettings
       lampBack,
       new Vector3(lampBack.x + 0.012, 0.0024, lampBack.z - 0.03),
       new Vector3(0.40, 0.0024, -0.33),
-      new Vector3(0.50, 0.0024, -0.385),
-      new Vector3(0.59, 0.0024, -0.40),
-      new Vector3(0.625, 0.03, -0.395),
-      new Vector3(0.6, 0.1, -0.41),
-      new Vector3(0.6, 0.15, -0.415),
-      new Vector3(0.6, 0.16, -0.4425),
+      new Vector3(0.47, 0.0024, -0.385),
+      new Vector3(0.54, 0.0024, -0.40),
+      new Vector3(0.575, 0.03, -0.395),
+      new Vector3(0.55, 0.1, -0.41),
+      new Vector3(0.55, 0.15, -0.415),
+      new Vector3(0.55, 0.16, -0.4425),
     ]),
   );
   place(timed('notebook', () => buildNotebook(ctx)), PLACEMENT.notebook);
@@ -282,6 +337,7 @@ export function buildDeskScene(renderer: WebGLRenderer, quality: QualitySettings
 
   // Supplied Angular Café artwork. Load is cancelled by `disposed`; failure leaves the decal hidden.
   const loader = new TextureLoader();
+  let idleRequested = false;
   loader.load(
     quality.tier === 'high' ? LOGO_URLS.high : LOGO_URLS.other,
     (tex) => {
@@ -295,12 +351,13 @@ export function buildDeskScene(renderer: WebGLRenderer, quality: QualitySettings
       (mug.decal.material as MeshStandardMaterial).map = tex;
       (mug.decal.material as MeshStandardMaterial).needsUpdate = true;
       mug.decal.visible = true;
-      onAssetReady();
+      hooks.onAssetReady();
     },
     undefined,
     () => console.warn('Angular Café logo failed to load; decal slot left empty.'),
   );
 
+  await stage('props');
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -311,6 +368,20 @@ export function buildDeskScene(renderer: WebGLRenderer, quality: QualitySettings
     devices: { laptop: laptop.display, phone: phone.display },
     steam,
     steamWorld,
+    deviceGroups: { laptop: laptop.group, phone: stand.group },
+    showIdleWallpaper() {
+      if (idleRequested) return;
+      idleRequested = true;
+      loader.load(IDLE_WALLPAPER_URL, (tex) => {
+        if (disposed) {
+          tex.dispose();
+          return;
+        }
+        tex.colorSpace = SRGBColorSpace;
+        laptop.setIdleImage(tex);
+        hooks.onAssetReady();
+      });
+    },
     setLocale: (locale: Locale) => laptop.setLocale(locale),
     setTime(seconds: number) {
       speaker.glow.uniforms['uTime']!.value = seconds;

@@ -17,10 +17,10 @@ import {
   Quaternion,
   Shape,
   ShapeGeometry,
+  Texture,
   Vector3,
 } from 'three';
 import { Locale } from '../i18n/messages';
-import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { DeviceDisplay } from './device';
 import { KeyRect, anodisedGrain, keyLegendTexture, perforationAlpha } from './textures';
 import { roundedRectShape, slab } from './shapes';
@@ -28,26 +28,28 @@ import { roundedRectShape, slab } from './shapes';
 /**
  * Modelled on a 16-inch MacBook Pro in Space Gray (2019-era silhouette: Touch Bar, flanking speaker
  * grilles, large Force-Touch trackpad, four USB-C ports). Dimensions in metres from Apple's published
- * 357.9 x 245.9 x 16.2 mm envelope; the 16:10 display is 344.7 x 215.4 mm. Details Apple does not
+ * 357.9 x 245.9 mm footprint (the body is drawn slightly slimmer than the 16.2 mm original); the 16:10 display is 344.7 x 215.4 mm. Details Apple does not
  * publish at this precision (bevel radii, key travel) are estimated from photographs.
  */
 export const LAPTOP = {
   width: 0.3579,
   depth: 0.2459,
-  baseHeight: 0.0149,
+  baseHeight: 0.0122,
   feet: 0.0013,
   lidHeight: 0.2459,
-  lidThickness: 0.0062,
+  lidThickness: 0.0048,
   lidTilt: (19 * Math.PI) / 180,
   screenWidth: 0.3447,
   screenHeight: 0.2154,
-  notchWidth: 0.0165,
+  notchWidth: 0.0265,
   notchHeight: 0.0056,
 } as const;
 
 export interface LaptopParts {
   readonly group: Group;
   readonly display: DeviceDisplay;
+  /** Shown (dimmed) on the display while it hosts no live screen. */
+  setIdleImage(tex: Texture): void;
   /** Swaps the printed key legends (English only, or English + Persian). Resolves once fonts are ready. */
   setLocale(locale: Locale): Promise<void>;
   /** Frees GPU resources owned outside the scene graph (cached legend textures). */
@@ -77,6 +79,28 @@ const ROWS: readonly { keys: readonly KeyDef[]; depth: number; pitch: number }[]
   { keys: [k('shift', 2.25), ...letters('ZXCVBNM'), k('<\n,'), k('>\n.'), k('?\n/'), k('shift', 2.25)], depth: 0.0166, pitch: PITCH },
   { keys: [k('fn'), k('ctrl'), k('opt'), k('cmd', 1.25), k('', 5.4), k('cmd', 1.25), k('opt'), k('◂'), k('', 1, undefined, ['▴', '▾']), k('▸')], depth: 0.0166, pitch: PITCH },
 ];
+
+/** Display outline with the notch bitten out of its top edge (filleted like the real panel). */
+function displayShape(w: number, h: number, nw: number, nh: number): Shape {
+  const s = new Shape();
+  const top = h / 2;
+  const inner = 0.0017; // convex corners at the bottom of the notch
+  const outer = 0.0009; // concave fillets where the notch meets the bezel
+  s.moveTo(-w / 2, -top);
+  s.lineTo(w / 2, -top);
+  s.lineTo(w / 2, top);
+  s.lineTo(nw / 2 + outer, top);
+  s.quadraticCurveTo(nw / 2, top, nw / 2, top - outer);
+  s.lineTo(nw / 2, top - nh + inner);
+  s.quadraticCurveTo(nw / 2, top - nh, nw / 2 - inner, top - nh);
+  s.lineTo(-nw / 2 + inner, top - nh);
+  s.quadraticCurveTo(-nw / 2, top - nh, -nw / 2, top - nh + inner);
+  s.lineTo(-nw / 2, top - outer);
+  s.quadraticCurveTo(-nw / 2, top, -nw / 2 - outer, top);
+  s.lineTo(-w / 2, top);
+  s.closePath();
+  return s;
+}
 
 export function buildLaptop(): LaptopParts {
   const { width: W, depth: D, baseHeight: BH, feet: F, lidHeight: LH, lidThickness: LT } = LAPTOP;
@@ -117,7 +141,7 @@ export function buildLaptop(): LaptopParts {
   group.name = 'laptop';
 
   // --- Base chassis ----------------------------------------------------------------------
-  const baseGeo = toCreasedNormals(slab(W, D, BH, 0.0125, 0.0042).rotateX(-Math.PI / 2), 0.7);
+  const baseGeo = slab(W, D, BH, 0.0125, 0.0036).rotateX(-Math.PI / 2);
   const base = new Mesh(baseGeo, aluminium);
   base.name = 'laptop-base';
   base.position.y = F + BH / 2;
@@ -125,7 +149,7 @@ export function buildLaptop(): LaptopParts {
   base.receiveShadow = true;
   group.add(base);
 
-  const footGeo = new CylinderGeometry(0.0055, 0.0055, F, 14);
+  const footGeo = new CylinderGeometry(0.0055, 0.0055, F, 32);
   const footMat = new MeshStandardMaterial({ color: 0x050505, roughness: 0.9 });
   for (const [x, z] of [[-0.15, -0.095], [0.15, -0.095], [-0.15, 0.095], [0.15, 0.095]] as const) {
     const foot = new Mesh(footGeo, footMat);
@@ -281,7 +305,7 @@ export function buildLaptop(): LaptopParts {
 
   // --- Hinge & lid ------------------------------------------------------------------------
   const hingeZ = -D / 2 + 0.0075;
-  const hinge = new Mesh(new CylinderGeometry(0.0048, 0.0048, 0.262, 20), black);
+  const hinge = new Mesh(new CylinderGeometry(0.0042, 0.0042, 0.262, 32), black);
   hinge.rotation.z = Math.PI / 2;
   hinge.position.set(0, F + BH - 0.0006, hingeZ);
   group.add(hinge);
@@ -292,7 +316,7 @@ export function buildLaptop(): LaptopParts {
   lidPivot.rotation.x = -LAPTOP.lidTilt;
   group.add(lidPivot);
 
-  const lid = new Mesh(toCreasedNormals(slab(W, LH, LT, 0.0125, 0.0026), 0.7), aluminium);
+  const lid = new Mesh(slab(W, LH, LT, 0.0125, 0.0021), aluminium);
   lid.name = 'laptop-lid-shell';
   lid.position.set(0, LH / 2, 0);
   lid.castShadow = true;
@@ -305,50 +329,38 @@ export function buildLaptop(): LaptopParts {
   bezel.position.set(0, LH / 2, zFront + 0.0001);
   lidPivot.add(bezel);
 
-  const webcam = new Mesh(new CircleGeometry(0.0013, 14), new MeshBasicMaterial({ color: 0x111317 }));
-  webcam.position.set(0, LH - 0.0037, zFront + 0.0003);
+  const webcam = new Mesh(new CircleGeometry(0.0011, 32), new MeshBasicMaterial({ color: 0x15181f }));
+  webcam.position.set(0, LH / 2 + 0.0077 + LAPTOP.screenHeight / 2 - 0.0022, zFront + 0.0002);
   lidPivot.add(webcam);
 
   // Display: centre sits above the lid's middle (larger chin than top bezel).
   const anchor = new Object3D();
   anchor.name = 'display-anchor-laptop';
-  anchor.position.set(0, LH / 2 + 0.0077, zFront + 0.0004);
+  anchor.position.set(0, LH / 2 + 0.0077, zFront + 0.0002);
   lidPivot.add(anchor);
 
   const sw = LAPTOP.screenWidth;
   const sh = LAPTOP.screenHeight;
+  // The camera notch is not a separate part: it is the bezel glass itself, left standing where the display
+  // cut-out stops short. One surface and one material, so it cannot gap, float or shift against the bezel at
+  // any angle. The portfolio UI keeps the strip clear (see the notch safe area in screen-ui.css).
+  const displayGeo = new ShapeGeometry(displayShape(sw, sh, LAPTOP.notchWidth, LAPTOP.notchHeight), 10);
   const hole = new Mesh(
-    new PlaneGeometry(sw, sh),
+    displayGeo,
     new MeshBasicMaterial({ name: 'display-hole', color: 0x000000, opacity: 0, blending: NoBlending, side: DoubleSide, toneMapped: false }),
   );
   hole.name = 'display-hole';
   anchor.add(hole);
 
-  const off = new Mesh(new PlaneGeometry(sw, sh), glassBlack);
+  // Idle display (phone layouts, where the laptop hosts no live screen): the wallpaper, dimmed.
+  const offMat = new MeshBasicMaterial({ name: 'display-idle', color: 0x10161a, toneMapped: false });
+  const off = new Mesh(displayGeo, offMat);
   off.name = 'display-off';
   off.visible = false;
   anchor.add(off);
 
-  // Camera notch: a black tab growing out of the top bezel into the display, centred on the screen.
-  // The portfolio UI reserves this strip as a safe area (see NOTCH in layout.ts).
-  const nw = LAPTOP.notchWidth;
-  const nh = LAPTOP.notchHeight;
-  const nr = 0.0016;
-  const notchShape = new Shape();
-  notchShape.moveTo(-nw / 2, 0.003);
-  notchShape.lineTo(-nw / 2, -nh + nr);
-  notchShape.quadraticCurveTo(-nw / 2, -nh, -nw / 2 + nr, -nh);
-  notchShape.lineTo(nw / 2 - nr, -nh);
-  notchShape.quadraticCurveTo(nw / 2, -nh, nw / 2, -nh + nr);
-  notchShape.lineTo(nw / 2, 0.003);
-  notchShape.closePath();
-  const notchMesh = new Mesh(new ShapeGeometry(notchShape, 8), new MeshBasicMaterial({ color: 0x020203, toneMapped: false }));
-  notchMesh.name = 'display-notch';
-  notchMesh.position.set(0, sh / 2, 0.0007);
-  anchor.add(notchMesh);
-
   const sheen = new Mesh(
-    new PlaneGeometry(sw, sh),
+    displayGeo,
     new MeshBasicMaterial({
       name: 'display-glass',
       color: 0xdfe8ff,
@@ -385,6 +397,14 @@ export function buildLaptop(): LaptopParts {
     disposeLegends(): void {
       for (const t of legendCache.values()) t.dispose();
       legendCache.clear();
+    },
+    setIdleImage(tex: Texture): void {
+      // ShapeGeometry UVs are in metres: map them onto the 0..1 image.
+      tex.repeat.set(1 / sw, 1 / sh);
+      tex.offset.set(0.5, 0.5);
+      offMat.map = tex;
+      offMat.color.set(0xb0b0b0);
+      offMat.needsUpdate = true;
     },
     group,
     display: {

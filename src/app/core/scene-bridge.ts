@@ -1,7 +1,8 @@
 import { Service, computed, signal } from '@angular/core';
+import { LoadStage, loadProgress } from './load-progress';
 
 export type SceneState = 'loading' | 'ready' | 'unavailable';
-export type SceneFailure = 'chunk' | 'context' | 'webgl' | 'other';
+export type SceneFailure = 'chunk' | 'context' | 'webgl' | 'timeout' | 'other';
 
 /** Camera-level controls exposed by the running 3D scene (absent in the HTML fallback). */
 export interface CameraControls {
@@ -24,6 +25,11 @@ export class SceneBridge {
    * Starts false so the visit opens on the composed desk shot, then the intro engages it once.
    */
   readonly phoneEngaged = signal(false);
+  /**
+   * Desktop layouts: the device in use, i.e. where the camera docks and which screen is interactive. Changes only
+   * when a device or a control on it is activated; the URL stays the single source of *what* is shown.
+   */
+  readonly selected = signal<'laptop' | 'phone'>('laptop');
   /** The camera is on the wide desk shot: the device screen shows its large, low-density overview. */
   readonly overview = signal(false);
   private introPlayed = false;
@@ -36,7 +42,18 @@ export class SceneBridge {
   readonly active = computed(() => this.state() === 'ready');
   readonly showing3dLoader = computed(() => this.state() === 'loading');
 
+  /** Finished initialisation stages; progress is their measured weight, so it only ever moves forward. */
+  private readonly finished = signal<ReadonlySet<LoadStage>>(new Set());
+  /** Whole percent, 0-100. 100 means every required stage has completed. */
+  readonly progress = computed(() => loadProgress(this.finished()));
+
+  complete(stage: LoadStage): void {
+    if (this.finished().has(stage)) return;
+    this.finished.update((s) => new Set(s).add(stage));
+  }
+
   begin(): void {
+    this.finished.set(new Set());
     this.state.set('loading');
     this.failure.set(null);
   }

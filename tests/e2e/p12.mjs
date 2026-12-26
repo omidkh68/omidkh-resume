@@ -47,7 +47,7 @@ if (run('zoom')) {
   rec('Z4 maximum zoom stays above the desk and inside the room', zmin.position[1] >= 0.044 && zmin.position[2] >= -0.42 && zmin.scale > 0.02, JSON.stringify(zmin.position.map((v) => +v.toFixed(3))) + ' scale=' + zmin.scale.toFixed(3));
   const stats = await page.evaluate(() => window.__desk.stats());
   rec('Z4 close inspection renders (no GL errors)', stats.drawCalls > 0);
-  await page.screenshot({ path: 'zoom-max.png' });
+  await page.screenshot({ path: (process.env.OUT || '.') + '/zoom-max.png' });
   // reset exactness
   for (let k = 0; k < 5; k++) {
     await page.mouse.move(200 + k * 150, 500 + k * 30); await page.mouse.wheel(0, -300 - k * 100);
@@ -137,7 +137,7 @@ if (run('i18n')) {
     rec('L1 unsupported browser language -> English fallback', (await o.page.evaluate(() => document.documentElement.lang)) === 'en');
     await o.ctx.close();
   }
-  const { ctx, page, requests, errors } = await open({ path: '/skills/preview-skill-a1' });
+  const { ctx, page, requests, errors } = await open({ path: '/skills/angular' });
   await ready(page);
   const snap = () => page.evaluate(() => ({ lang: document.documentElement.lang, dir: document.documentElement.dir, title: document.title, url: location.pathname, drawer: !document.querySelector('div.drawer').hasAttribute('inert'), h1: document.querySelector('#portfolio-screen .view h1')?.textContent?.trim(), saved: localStorage.getItem('portfolio.locale'), font: getComputedStyle(document.querySelector('app-screen')).fontFamily.split(',')[0] }));
   const en = await snap();
@@ -159,7 +159,7 @@ if (run('i18n')) {
     for (let n = w.nextNode(); n; n = w.nextNode()) {
       const el = n.parentElement; if (!el || ['SCRIPT', 'STYLE', 'NOSCRIPT'].includes(el.tagName)) continue;
       if (el.closest('.alt, .nav-alt, [aria-hidden=true]') || el.closest('[inert],[hidden]') || getComputedStyle(el).display === 'none') continue;
-      const t = n.textContent.trim(); if (/[A-Za-z]{2,}/.test(t) && !el.classList.contains('lang')) out.push(t);
+      const t = n.textContent.trim(); if (el.closest('.chips, .pill, .card-title, .card-sub, .card-link, .refs, .drawer h2')) continue; /* CV proper nouns: technologies, products, employers, addresses */ if (/[A-Za-z]{2,}/.test(t) && !/[\u0600-\u06ff]/.test(t) && !el.classList.contains('lang')) out.push(t);
     }
     document.querySelectorAll('[aria-label],[title],[alt]').forEach((e) => { for (const a of ['aria-label', 'title', 'alt']) { const v = e.getAttribute(a); if (v && /[A-Za-z]{2,}/.test(v) && !e.classList.contains('lang')) out.push(a + ':' + v); } });
     return out;

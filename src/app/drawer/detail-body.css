@@ -6,8 +6,8 @@ p { margin: 0 0 0.5rem; }
 .meta { color: #f0b95f; margin: 0 0 0.5rem; }
 .tag { display: inline-block; font: 600 0.68rem/1 var(--font); letter-spacing: 0.08em; text-transform: uppercase; color: #f0b95f; border: 1px dashed currentColor; border-radius: 99rem; padding: 0.35rem 0.7rem; }
 ul { margin: 0; padding: 0; list-style: none; }
-.bullets li { position: relative; padding-left: 1.1rem; margin-bottom: 0.35rem; }
-.bullets li::before { content: ''; position: absolute; left: 0; top: 0.65em; width: 0.4rem; height: 0.4rem; border-radius: 50%; background: #f0b95f; }
+.bullets li { position: relative; padding-inline-start: 1.1rem; margin-bottom: 0.35rem; }
+.bullets li::before { content: ''; position: absolute; inset-inline-start: 0; top: 0.65em; width: 0.4rem; height: 0.4rem; border-radius: 50%; background: #f0b95f; }
 .chips { display: flex; flex-wrap: wrap; gap: 0.45rem; }
 .chips li { border: 1px solid rgb(255 255 255 / 0.18); border-radius: 99rem; padding: 0.25rem 0.8rem; font-size: 0.9rem; }
 .gallery { display: grid; gap: 0.75rem; }
@@ -16,3 +16,8 @@ ul { margin: 0; padding: 0; list-style: none; }
 .slot { display: grid; place-items: center; border: 1px dashed rgb(255 255 255 / 0.3); background: rgb(255 255 255 / 0.04); color: #b3b0a6; font-size: 0.85rem; letter-spacing: 0.06em; text-transform: uppercase; }
 .action { display: inline-block; padding: 0.6rem 1.1rem; border-radius: 99rem; background: #f0b95f; color: #14110a; font-weight: 600; text-decoration: none; }
 a { color: #f0b95f; }
+.refs { display: grid; gap: 0.5rem; justify-items: start; }
+.refs button { min-height: 2.75rem; padding: 0.45rem 1.1rem; border-radius: 99rem; background: transparent; color: inherit; border: 1px solid rgb(255 255 255 / 0.3); font: inherit; cursor: pointer; text-align: start; }
+.refs button:hover { border-color: #f0b95f; }
+.refs button:focus-visible { outline: 3px solid #f0b95f; outline-offset: 2px; }
+.links a { overflow-wrap: anywhere; }

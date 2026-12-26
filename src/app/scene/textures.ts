@@ -283,6 +283,17 @@ export function panelTexture(seed: number): CanvasTexture {
   return finish(new CanvasTexture(c));
 }
 
+/** Directional brushing (constant along u, fine random lines along v), used as a roughness variation. */
+export function brushedMetal(): CanvasTexture {
+  const [c, ctx] = canvas(128, 512);
+  for (let y = 0; y < 512; y++) {
+    const v = Math.round(178 + hash(1, y, 71) * 58 + vnoise(0.5, y / 9, 73) * 18);
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.fillRect(0, y, 128, 1);
+  }
+  return finish(new CanvasTexture(c), { repeat: true, aniso: 8, srgb: false });
+}
+
 /** Fine anodised-aluminium micro grain used as a roughness variation. */
 export function anodisedGrain(): CanvasTexture {
   const n = 256;

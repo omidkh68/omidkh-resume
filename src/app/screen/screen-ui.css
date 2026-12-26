@@ -16,10 +16,7 @@ app-screen {
   container: screen / inline-size;
   font: 16px/1.45 var(--body);
   color: var(--ink);
-  background:
-    radial-gradient(90em 60em at 15% -10%, #26303a 0%, transparent 55%),
-    radial-gradient(70em 50em at 100% 110%, #2b2217 0%, transparent 55%),
-    #0e1013;
+  background: #0e1519; /* under the wallpaper: same tone, so a missing image changes nothing important */
   border-radius: 0.5em;
 }
 app-screen.flat {
@@ -29,6 +26,16 @@ app-screen.flat {
   overflow: visible;
   border-radius: 0;
 }
+
+/* ---------- Wallpaper ---------- */
+.wallpaper { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.wallpaper img { object-fit: cover; object-position: 60% 50%; }
+app-screen.phone .wallpaper img { object-position: 50% 40%; }
+/* Reading views dim the artwork so long text sits on a calm surface. */
+.wallpaper::after { content: ''; position: absolute; inset: 0; background: #0c1216; opacity: 0.12; transition: opacity 0.4s ease; }
+app-screen.reading .wallpaper::after { opacity: 0.72; }
+app-screen.flat .wallpaper { position: fixed; }
+app-screen .screen-inner { position: relative; z-index: 1; }
 
 app-screen *, app-screen *::before, app-screen *::after { box-sizing: border-box; }
 app-screen button { font: inherit; color: inherit; cursor: pointer; }
@@ -54,32 +61,39 @@ app-screen.flat .screen-inner { min-height: 100dvh; }
 .placeholder { font-style: italic; color: var(--muted); }
 
 /* ---------- Intro ---------- */
-app-intro { flex: 1; align-content: center; display: grid; grid-template-columns: 26em 1fr; gap: 3.2em; align-items: center; padding: 3em 3.8em; }
-.intro-profile { display: grid; gap: 1.4em; }
+app-intro { flex: 1; align-content: center; display: grid; grid-template-columns: 26em 1fr; gap: 3.2em; align-items: center; padding: 2em 3.8em; }
+.intro-profile { display: grid; gap: 1.15em; }
 .portrait { position: relative; width: 11em; aspect-ratio: 1; color: var(--ink); }
-.portrait svg { width: 100%; height: 100%; display: block; }
+.portrait img, .portrait svg { width: 100%; height: 100%; display: block; border-radius: 1.1em; object-fit: cover; }
+.portrait img { box-shadow: 0 0 0 1px rgb(255 255 255 / 0.16), 0 1.1em 2.4em rgb(0 0 0 / 0.35); }
 .portrait .tag { position: absolute; inset-inline-start: 0.6em; bottom: 0.6em; background: #0e1013; }
-.eyebrow { font-size: 0.78em; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-2); margin-bottom: 0.8em; }
 .identity h1 { font-size: 3.1em; line-height: 1.05; }
 .identity h1:focus { outline: none; }
-.role { font-size: 1.3em; margin-top: 0.5em; color: var(--ink); }
-.chips { display: flex; flex-wrap: wrap; gap: 0.5em; margin-top: 1.1em; }
+.role { font-size: 1.2em; line-height: 1.35; margin-top: 0.45em; color: var(--ink); }
+.role-part { display: inline-block; }
+.bio { color: #cfccc3; font-size: 0.98em; line-height: 1.6; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.5em; }
 .chips li { border: 1px solid var(--line); border-radius: 99em; padding: 0.35em 0.9em; font-size: 0.9em; background: var(--panel); }
 
 .intro-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 1.1em; }
+/* Three real slots: index and arrow never share space with the text, whatever its length or language. */
 .nav-card {
-  position: relative; display: grid; gap: 0.35em; align-content: end; text-align: start;
-  min-height: 11em; padding: 1.3em 1.4em;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 1em;
+  position: relative; display: grid; text-align: start;
+  grid-template: 'index arrow' auto 'text text' 1fr / minmax(0, 1fr) auto; column-gap: 0.7em; row-gap: 0.4em;
+  min-height: 11em; padding: 1.15em 1.4em 1.3em;
+  background: rgb(9 16 20 / 0.42); border: 1px solid rgb(255 255 255 / 0.16); border-radius: 1em;
   transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
 }
-.nav-card:hover { transform: translateY(-0.2em); border-color: var(--accent); background: rgb(240 185 95 / 0.09); }
-.nav-index { position: absolute; top: 1.1em; inset-inline-start: 1.4em; font-size: 0.85em; color: var(--accent); letter-spacing: 0.12em; }
-.nav-label { font: 600 1.7em/1.1 var(--display); }
-.nav-blurb { color: var(--muted); font-size: 0.95em; }
-.nav-arrow { position: absolute; top: 1em; inset-inline-end: 1.3em; font-size: 1.4em; color: var(--accent); }
+.nav-card:hover { transform: translateY(-0.2em); border-color: var(--accent); background: rgb(38 34 24 / 0.6); }
+.nav-index { grid-area: index; align-self: center; font-size: 0.85em; color: var(--accent); letter-spacing: 0.12em; }
+.nav-text { grid-area: text; align-self: end; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.35em; }
+.nav-label { max-width: 100%; font: 600 1.7em/1.15 var(--display); overflow-wrap: break-word; }
+.nav-alt { max-width: 100%; font: 500 0.78em/1.2 'OpenSans', system-ui, sans-serif; color: #c4c1b7; letter-spacing: 0.03em; unicode-bidi: isolate; overflow-wrap: break-word; }
+.nav-blurb { max-width: 100%; color: #c4c1b7; font-size: 0.95em; }
+.nav-arrow { grid-area: arrow; align-self: center; flex: none; width: 1.45em; height: 1.45em; fill: none; stroke: var(--accent); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+app-screen[dir='rtl'] .nav-arrow { transform: scaleX(-1); }
 
-/* ---------- Section frame ---------- */
+
 .screen-top { display: flex; align-items: center; justify-content: space-between; gap: 1em; flex-wrap: wrap; padding: 1.1em 2.6em; border-bottom: 1px solid var(--line); }
 .brand { margin: 0; display: flex; align-items: center; gap: 0.8em; font: 600 1em var(--display); letter-spacing: 0.04em; }
 .tabs { display: flex; flex-wrap: wrap; gap: 0.4em; }
@@ -96,21 +110,23 @@ app-screen.flat .screen-body { overflow: visible; }
 @keyframes view-in { from { opacity: 0; transform: translateY(0.8em); } }
 
 /* ---------- Cards, grids ---------- */
+/* Long passages of cards: opaque enough to read over the artwork. */
+.card-group + .card-group, .education { margin-top: 1.9em; }
+.card-group h2, .education h2 { font-size: 1.2em; margin-bottom: 0.75em; color: var(--ink); }
+.education li { display: grid; gap: 0.3em; }
 .card-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2em; }
 .contact-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.2em; }
 .timeline { display: grid; gap: 1em; border-inline-start: 2px solid var(--line); padding-inline-start: 1.4em; max-width: 52em; }
 .card {
   display: grid; gap: 0.5em; align-content: start; width: 100%; height: 100%; text-align: start;
-  padding: 1em; background: var(--panel); border: 1px solid var(--line); border-radius: 0.9em;
+  padding: 1em; color: inherit; text-decoration: none; background: var(--panel); border: 1px solid var(--line); border-radius: 0.9em;
   transition: transform 0.2s ease, border-color 0.2s ease;
 }
 .card:hover { transform: translateY(-0.18em); border-color: var(--accent); }
 .card-media { display: grid; place-items: center; aspect-ratio: 16 / 10; border-radius: 0.6em; overflow: hidden; background: rgb(255 255 255 / 0.04); }
-.card-media.empty { border: 1px dashed var(--line); }
 .card-media img { width: 100%; height: 100%; object-fit: cover; }
-.media-label { color: var(--muted); font-size: 0.85em; letter-spacing: 0.08em; text-transform: uppercase; }
-.card-title { font: 600 1.25em/1.2 var(--display); }
-.card-sub { color: var(--accent-2); }
+.card-title { font: 600 1.2em/1.3 var(--display); overflow-wrap: break-word; min-width: 0; }
+.card-sub { color: var(--accent-2); overflow-wrap: anywhere; min-width: 0; }
 .card-meta { color: var(--accent); font-size: 0.85em; letter-spacing: 0.08em; text-transform: uppercase; }
 .card-text { color: var(--muted); font-size: 0.95em; }
 .skill-groups { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.6em 2em; }
@@ -118,6 +134,9 @@ app-screen.flat .screen-body { overflow: visible; }
 .skill-list { display: flex; flex-wrap: wrap; gap: 0.5em; }
 .pill { background: var(--panel); border: 1px solid var(--line); border-radius: 99em; padding: 0.5em 1.1em; transition: border-color 0.2s; }
 .pill:hover { border-color: var(--accent); }
+app-screen button.pill { border-color: rgb(240 185 95 / 0.55); }
+.pill.is-static { display: inline-block; border-color: transparent; }
+.pill.is-static:hover { border-color: transparent; }
 
 /* ---------- Narrow screens (compact 3D, tablets, phones in HTML view) ---------- */
 @container screen (max-width: 900px) {
@@ -125,18 +144,16 @@ app-screen.flat .screen-body { overflow: visible; }
   .intro-profile { grid-template-columns: auto 1fr; align-items: center; gap: 1em; }
   .portrait { width: 5.2em; }
   .portrait .tag { display: none; }
-  .eyebrow { margin-bottom: 0.4em; font-size: 0.7em; }
   .identity h1 { font-size: 1.8em; }
   .role { font-size: 1em; margin-top: 0.3em; }
-  .chips { margin-top: 0.6em; }
+  .bio, .intro-profile .chips { grid-column: 1 / -1; }
   .chips li { font-size: 0.8em; padding: 0.25em 0.7em; }
-  .nav-card { min-height: 5.4em; padding: 0.8em 1em; }
+  .nav-card { grid-template: 'text arrow' auto / minmax(0, 1fr) auto; align-content: center; min-height: 5.4em; padding: 0.8em 1em; }
+  .nav-text { align-self: center; }
   .nav-index, .nav-blurb { display: none; }
   .nav-label { font-size: 1.15em; }
-  .nav-arrow { top: 0.7em; inset-inline-end: 0.9em; font-size: 1.1em; }
   .intro-nav { gap: 0.7em; }
   .screen-top { padding: 0.7em 1em; }
-  .brand .tag { display: none; }
   .tab { padding: 0.45em 0.8em; font-size: 0.9em; }
   .screen-body { padding: 1em 1em 1.6em; }
   .view h1 { font-size: 1.8em; }
@@ -152,27 +169,25 @@ app-screen.flat .nav-blurb { display: block; }
 
 @media (prefers-reduced-motion: reduce) {
   .view { animation: none; }
-  .nav-card, .card, .tab, .pill { transition: none; }
+  .nav-card, .card, .tab, .pill, .wallpaper::after { transition: none; }
   .nav-card:hover, .card:hover { transform: none; }
 }
 
 /* ---------- Phone display (402 x 874 pt iPhone 17 Pro) ---------- */
 app-screen.phone { font-size: 15px; border-radius: 54px; }
 app-screen.phone .screen-inner { padding: 3.7em 0 1.4em; }
-app-screen.phone app-intro { grid-template-rows: auto 1fr; align-content: stretch; gap: 1.4em; padding: 0.6em 1.4em 0; }
-app-screen.phone .intro-profile { grid-template-columns: 1fr; gap: 0.9em; align-items: start; justify-items: start; }
-app-screen.phone .portrait { width: 5em; }
-app-screen.phone .eyebrow { display: block; font-size: 0.68em; margin-bottom: 0.5em; }
-app-screen.phone .identity h1 { font-size: 2.15em; }
-app-screen.phone .role { font-size: 1.05em; }
-app-screen.phone .chips { display: flex; margin-top: 0.8em; }
-app-screen.phone .chips li { font-size: 0.8em; }
-app-screen.phone .intro-nav { grid-template-columns: 1fr; grid-auto-rows: 1fr; gap: 0.7em; }
-app-screen.phone .nav-card { min-height: 0; padding: 0.7em 1.1em; align-content: center; }
-app-screen.phone .nav-index { display: block; top: 0.8em; font-size: 0.75em; }
-app-screen.phone .nav-blurb { display: block; font-size: 0.85em; }
-app-screen.phone .nav-arrow { top: 50%; transform: translateY(-50%); font-size: 1.3em; }
-app-screen.phone .nav-label { font-size: 1.35em; margin-top: 0.7em; }
+app-screen.phone app-intro { grid-template-rows: auto minmax(min-content, 1fr); align-content: stretch; align-items: stretch; gap: 1.1em; padding: 0.6em 1.4em 0; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+app-screen.phone .intro-profile { grid-template-columns: auto minmax(0, 1fr); gap: 0.85em 1em; align-items: center; }
+app-screen.phone .portrait { width: 6em; }
+app-screen.phone .identity h1 { font-size: 1.65em; }
+app-screen.phone .role { font-size: 0.95em; }
+app-screen.phone .bio { font-size: 0.86em; line-height: 1.55; }
+app-screen.phone .chips { display: flex; }
+app-screen.phone .chips li { font-size: 0.78em; }
+app-screen.phone .intro-nav { grid-template-columns: 1fr; grid-auto-rows: 1fr; gap: 0.6em; }
+app-screen.phone .nav-card { min-height: 4.4em; padding: 0.6em 1.1em; }
+app-screen.phone .nav-blurb { display: block; font-size: 0.82em; }
+app-screen.phone .nav-label { font-size: 1.3em; }
 app-screen.phone .screen-top { padding: 0.4em 1em 0.8em; flex-wrap: nowrap; gap: 0.5em; }
 app-screen.phone .brand { display: none; }
 app-screen.phone .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; width: 100%; }
@@ -187,37 +202,43 @@ app-screen { transition: font-size 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
 app-screen .secondary { transition: opacity 0.5s ease, max-height 0.7s ease, margin 0.7s ease; max-height: 12em; }
 app-screen.overview:not(.flat) { font-size: 32px; }
 app-screen.overview .placeholder { font-style: normal; color: var(--ink); }
-app-screen.overview .role.placeholder { color: var(--muted); }
 app-screen.overview .secondary { opacity: 0; max-height: 0; margin-block: 0; overflow: hidden; pointer-events: none; padding-block: 0; border-width: 0; }
-app-screen.overview .nav-index { opacity: 0; }
-app-screen.overview app-intro { grid-template-columns: 0.9fr 1.1fr; gap: 1.4em; padding: 1.5em 1.7em; }
-app-screen.overview .portrait { width: 6.6em; }
-app-screen.overview .portrait .tag { display: none; }
-app-screen.overview .identity h1 { font-size: 1.9em; line-height: 1.1; }
-app-screen.overview .role { font-size: 1.15em; }
-app-screen.overview .nav-card { min-height: 5.2em; padding: 0.6em 0.8em; align-content: center; border-color: rgb(255 255 255 / 0.22); background: rgb(255 255 255 / 0.085); }
-app-screen.overview .nav-label { font-size: 1.15em; font-weight: 700; line-height: 1.2; }
-app-screen.overview .nav-arrow { font-size: 1.1em; }
+app-screen.overview app-intro { grid-template-columns: 0.92fr 1.08fr; gap: 1.3em; padding: 1.2em 1.5em; }
+app-screen.overview .intro-profile { gap: 0.8em 0; }
+app-screen.overview .intro-profile .secondary { margin-top: -0.8em; }
+app-screen.overview .portrait { width: 6.4em; }
+app-screen.overview .portrait .tag, app-screen.overview .nav-index { display: none; }
+app-screen.overview .identity h1 { font-size: 1.75em; line-height: 1.15; }
+app-screen.overview .role { font-size: 0.95em; }
+app-screen.overview .intro-nav { gap: 0.7em; }
+app-screen.overview .nav-card { grid-template: 'text arrow' auto / minmax(0, 1fr) auto; column-gap: 0.45em; align-content: center; min-height: 5.6em; padding: 0.6em 0.75em; border-color: rgb(255 255 255 / 0.24); background: rgb(9 16 20 / 0.5); }
+app-screen.overview .nav-text { align-self: center; gap: 0.25em; }
+app-screen.overview .nav-text .secondary { display: none; }
+app-screen.overview .nav-label { font-size: 1.05em; font-weight: 700; line-height: 1.25; }
+app-screen.overview .nav-alt { font-size: 0.62em; }
+app-screen.overview .nav-arrow { width: 1.05em; height: 1.05em; stroke-width: 2.1; }
 app-screen.overview.phone:not(.flat) { font-size: 24px; }
-app-screen.overview.phone app-intro { grid-template-columns: 1fr; padding: 0.5em 1.2em 0; gap: 1em; }
-app-screen.overview.phone .portrait { width: 4.6em; }
-app-screen.overview.phone .identity h1 { font-size: 1.7em; }
-app-screen.overview.phone .nav-card { min-height: 0; padding: 0.5em 1em; }
-app-screen.overview.phone .nav-label { font-size: 1.25em; margin-top: 0; }
+app-screen.overview.phone app-intro { grid-template-columns: 1fr; padding: 0.4em 1em 0; gap: 0.9em; }
+app-screen.overview.phone .intro-profile { grid-template-columns: 1fr; justify-items: start; gap: 0.55em; }
+app-screen.overview.phone .intro-profile .secondary { margin-top: -0.55em; }
+app-screen.overview.phone .portrait { width: 5em; }
+app-screen.overview.phone .identity h1 { font-size: 1.5em; }
+app-screen.overview.phone .role { font-size: 0.8em; }
+app-screen.overview.phone .nav-card { min-height: 0; padding: 0.45em 0.9em; }
+app-screen.overview.phone .nav-label { font-size: 1.15em; }
 @media (prefers-reduced-motion: reduce) { app-screen, app-screen .secondary { transition: none; } }
 
 /* IranSans has a smaller x-height than OpenSans: compensate so Persian reads equally large. */
-app-screen:lang(fa).overview:not(.flat) { font-size: 36px; }
-app-screen:lang(fa).overview.phone:not(.flat) { font-size: 27px; }
+app-screen:lang(fa).overview:not(.flat) { font-size: 35px; }
+app-screen:lang(fa).overview.phone:not(.flat) { font-size: 24px; }
+/* The phone re-flows between densities: size and layout switch together, so nothing is clipped in between. */
+app-screen.phone { transition: none; }
 
 /* ---------- Home tab + English secondary labels (Persian mode) ---------- */
 .tab { display: inline-flex; align-items: center; gap: 0.45em; }
 .tab-text { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.2; }
-.tab .alt { font: 500 0.62em/1.1 "Open Sans", system-ui, sans-serif; opacity: 0.72; letter-spacing: 0.02em; }
+.tab .alt { font: 500 0.62em/1.1 'OpenSans', system-ui, sans-serif; opacity: 0.72; letter-spacing: 0.02em; }
 .home-tab svg { width: 1.15em; height: 1.15em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.nav-alt { font: 500 0.78em/1.1 "Open Sans", system-ui, sans-serif; color: var(--muted); letter-spacing: 0.03em; }
-app-screen.overview .nav-alt { font-size: 0.7em; }
 
 /* Laptop camera notch: keep the top strip of the physical display clear of content. */
 app-screen:not(.flat):not(.phone) .screen-inner { padding-top: 24px; }
-.nav-alt { align-self: start; unicode-bidi: isolate; }

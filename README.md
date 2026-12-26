@@ -1,11 +1,10 @@
-# Interactive 3D desk portfolio — Phase 1
+# Interactive 3D desk portfolio
 
 An Angular 22.3 + Three.js portfolio presented as a realistic desk with an open laptop. The
 laptop display is a real, accessible HTML interface; selecting a section dollies the camera to the
 screen, selecting an item opens a right-hand detail drawer, **Back to desk** returns to the wide shot.
 
-**Phase 1 contains no personal content.** Everything shown is a labelled placeholder or an
-explicitly flagged synthetic preview fixture. See [Phase 2 handoff](#phase-2-handoff).
+The content is the owner's real CV in English and Persian (first stage; see [Editing the content](#editing-the-content)).
 
 ## Commands
 
@@ -26,7 +25,7 @@ and measured results.
 
 ```
 src/app
-├─ content/     typed content boundary + (empty) real content + synthetic preview fixture
+├─ content/     typed content boundary + the bilingual CV content
 ├─ core/        NavigationService (URL = intent), ContentStore, DetailController, SceneBridge, Preferences
 ├─ screen/      the laptop-display UI (semantic HTML; also the no-WebGL page)
 ├─ drawer/      right-hand detail drawer + reusable detail layouts
@@ -35,21 +34,12 @@ src/app
 └─ scene/       Three.js runtime — lazy chunk, owns all GPU state
 ```
 
-## Phase 2 handoff
+## Editing the content
 
-1. **Content** — edit [`src/app/content/portfolio.content.ts`](src/app/content/portfolio.content.ts):
-   fill `profile`, `projects`, `experience`, `skillCategories`, `contacts`
-   (types in [`content.model.ts`](src/app/content/content.model.ts)) and set `HAS_REAL_CONTENT = true`.
-   That hides the preview fixture. Content is now per locale (`PORTFOLIO_CONTENT: Record<Locale, …>`; supply both `en` and `fa`). Delete
-   [`preview.fixture.ts`](src/app/content/preview.fixture.ts) when no longer wanted.
-2. **Portrait & screenshots** — put files under `public/`, reference them as `ImageAsset`
-   (`src`, `alt`, `width`, `height`). They render through `NgOptimizedImage` (portrait slot:
-   [`intro.ts`](src/app/screen/intro.ts) — swap the SVG placeholder for the `profile.portrait` image;
-   gallery: [`detail-body.ts`](src/app/drawer/detail-body.ts)).
-3. **Metadata** — replace the neutral `<title>`/description in [`src/index.html`](src/index.html).
-4. **Contact links** — `ContactMethod.href`; links render only when supplied.
-
-No change to the scene, camera, navigation or drawer is required.
+- All copy about the owner lives in [`portfolio.content.ts`](src/app/content/portfolio.content.ts), once per locale; supply both `en` and `fa`
+  with the same ids (types in [`content.model.ts`](src/app/content/content.model.ts)). Interface labels are in [`messages.ts`](src/app/i18n/messages.ts).
+- The portrait is `profile.portrait`; without it the intro shows a neutral silhouette.
+- Page title and description for crawlers are in [`index.html`](src/index.html).
 
 ## Adjusting the scene
 
@@ -121,3 +111,11 @@ Screenshots, measurements and test results for Phase 1.1 are in [`evidence/phase
   Persian shows English secondary labels; the keyboard shows dual Persian/Latin legends (`PERSIAN_KEY_LEGEND` in `scene/textures.ts`).
 - **Zoom:** canonical pose is the widest view; zoom centres on a device screen; bounded drag while zoomed; Zoom out only after zooming in.
 - **Browser tests:** `tests/e2e/` (see README there).
+
+## Phase 1.4 notes
+
+- **Two devices, one state:** clicking a device (or a control on it) docks the camera on it; the URL still decides *what* is shown.
+  Only the device in use is `main` and focusable. Keyboard users get a device switch that appears on focus.
+- **Loading line:** real start-up stages, weighted by measured cost ([`load-progress.ts`](src/app/core/load-progress.ts)); no timer. A 30 s stall falls back to HTML.
+- **Phone stand:** [`phone-stand.ts`](src/app/scene/phone-stand.ts). The iPhone pose derives from its cradle.
+- **Wallpapers** are original shader art, rendered by [`render-wallpaper.mjs`](tools/render-wallpaper.mjs).

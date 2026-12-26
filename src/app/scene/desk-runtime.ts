@@ -1,4 +1,5 @@
 import {
+  Box3,
   Object3D,
   ACESFilmicToneMapping,
   Color,
@@ -17,14 +18,17 @@ import { CSS3DObject, CSS3DRenderer } from 'three/examples/jsm/renderers/CSS3DRe
 import { CameraDirector, CameraPose, CameraZoom, PoseCalculator, ViewKind, Viewport } from './camera-director';
 import { DeviceKind } from './device';
 import { Locale } from '../i18n/messages';
-import { DeskScene, buildDeskScene } from './desk-scene';
+import { DeskScene, SceneBuildCancelled, SceneStage, buildDeskScene } from './desk-scene';
 import { SCREEN_RESOLUTION, drawerWidthFor } from './layout';
 import { QualityTier, detectTier, lowerTier, settingsFor } from './quality';
 
 export interface DeskView {
   readonly kind: ViewKind;
+  /** The device the camera is composed on (the one in use). */
   readonly device: DeviceKind;
-  /** A right-hand detail drawer is open: reserve its width on the right (laptop only). */
+  /** The device whose display carries the primary screen element: MacBook, or iPhone in phone layouts. */
+  readonly host: DeviceKind;
+  /** A right-hand detail drawer is open: reserve its width on the right. */
   readonly drawer: boolean;
 }
 
@@ -38,6 +42,11 @@ export interface DeskRuntimeOptions {
   readonly initialDevice: DeviceKind;
   readonly onMoving: (moving: boolean) => void;
   readonly onContext: (state: 'lost' | 'restored') => void;
+  /** A device (its body, stand or display) was clicked or tapped, as opposed to dragged or pinched. `onControl`: the click
+   * also activated a button or link on that device's screen, which does its own navigation. */
+  readonly onPickDevice: (kind: DeviceKind, onControl: boolean) => void;
+  readonly onStage: (stage: SceneStage | 'shaders') => void;
+  readonly cancelled: () => boolean;
   /** Reports whether the visitor has zoomed in past the canonical pose (drives the Zoom out affordance). */
   readonly onZoomed?: (zoomed: boolean) => void;
 }
@@ -75,7 +84,6 @@ const STEAM_FRAME_MS = 1000 / 30;
  * Angular only sees `setView`, `setReducedMotion` and two callbacks; per-frame data never leaves here.
  */
 export class DeskRuntime {
-  private readonly renderer: WebGLRenderer;
   private readonly cssRenderer: CSS3DRenderer;
   private readonly camera = new PerspectiveCamera(30, 1, 0.02, 10);
   private readonly cssCamera = new PerspectiveCamera(30, 1, 0.1, 100000);
@@ -83,7 +91,6 @@ export class DeskRuntime {
   private readonly cssObject: CSS3DObject;
   /** Second live surface: the iPhone's own display while the laptop is the active device (desktop wide view). */
   private companion: { el: HTMLElement; obj: CSS3DObject } | null = null;
-  private readonly desk: DeskScene;
   private readonly poses: PoseCalculator;
   private readonly director: CameraDirector;
   private readonly resizeObserver: ResizeObserver;
@@ -107,13 +114,17 @@ export class DeskRuntime {
   private pinch: { dist: number } | null = null;
   private drag: { id: number; x: number; y: number; active: boolean } | null = null;
   private lastZoomed = false;
+  /** Where the current press started; a release far away from it is a drag, not a click. */
+  private press: { x: number; y: number } | null = null;
+  private hoverRaf = 0;
+  private hover: { x: number; y: number; target: Element } | null = null;
+  private readonly deviceBounds: Record<DeviceKind, Box3>;
 
   private viewport: Viewport = { width: 1, height: 1 };
   private view: DeskView;
   private reducedMotion = false;
   private steamEnabled = true;
   private steamVisible = false;
-  private tier: QualityTier;
   private raf = 0;
   private dirty = true;
   private lastFrame = 0;
@@ -128,7 +139,11 @@ export class DeskRuntime {
     if (!this.disposed && !document.hidden) this.invalidate();
   };
   private readonly onPointerMove = (e: PointerEvent) => {
-    if (!this.parallaxEnabled || this.reducedMotion || this.view.kind !== 'desk' || this.view.device !== 'laptop') return;
+    if (e.pointerType === 'mouse' && e.target instanceof Element) {
+      this.hover = { x: e.clientX, y: e.clientY, target: e.target };
+      this.hoverRaf ||= requestAnimationFrame(this.updateHover); // resolved once per frame, without a redraw
+    }
+    if (!this.parallaxEnabled || this.reducedMotion || this.view.kind !== 'desk' || this.view.host !== 'laptop') return;
     const nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
     const ny = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
     this.parallaxTarget.set(nx * 0.03, -ny * 0.018, 0);
@@ -143,7 +158,50 @@ export class DeskRuntime {
     e.preventDefault();
     this.zoomAtClient(Math.exp(dy * 0.0016), e.clientX, e.clientY);
   };
+  private readonly onClick = (e: MouseEvent) => {
+    const from = this.press;
+    this.press = null;
+    if (this.disposed || e.button !== 0 || !(e.target instanceof Element)) return;
+    // detail 0 = activated from the keyboard: there is no press to compare with.
+    if (e.detail > 0 && from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > DRAG_THRESHOLD_PX) return;
+    // A real control inside a display: its own handler acts; only note which device it belongs to.
+    const screen = this.screenOf(e.target);
+    const kind = screen ?? (this.onScene(e.target) ? this.pickDevice(e.clientX, e.clientY) : null);
+    if (kind) this.opts.onPickDevice(kind, screen !== null && e.target.closest('button, a') !== null);
+  };
+  /** Which device's live screen contains this element. */
+  private screenOf(el: Element): DeviceKind | null {
+    if (this.opts.screenElement.contains(el)) return this.view.host;
+    return this.companion?.el.contains(el) ? 'phone' : null;
+  }
+  private onScene(el: Element): boolean {
+    return this.opts.sizeSource.contains(el);
+  }
+  /** The registered device visible at a client position (props in front of it win). */
+  private pickDevice(clientX: number, clientY: number): DeviceKind | null {
+    const r = this.opts.sizeSource.getBoundingClientRect();
+    this.ndc.set(((clientX - r.left) / Math.max(1, r.width)) * 2 - 1, 1 - ((clientY - r.top) / Math.max(1, r.height)) * 2);
+    this.raycaster.setFromCamera(this.ndc, this.camera);
+    const ray = this.raycaster.ray;
+    if (!ray.intersectsBox(this.deviceBounds.laptop) && !ray.intersectsBox(this.deviceBounds.phone)) return null; // cheap reject
+    const hit = this.raycaster
+      .intersectObjects(this.desk.scene.children, true)
+      .find((h) => h.object.visible && h.object !== this.desk.steam.mesh && h.object.name !== 'contact-shadow');
+    return hit ? this.deviceOf(hit.object) : null;
+  }
+  /** Pointer cursor over a device that a click would bring closer. */
+  private readonly updateHover = (): void => {
+    this.hoverRaf = 0;
+    const h = this.hover;
+    if (!h || this.disposed) return;
+    this.hover = null;
+    let kind: DeviceKind | null = null;
+    if (!this.drag?.active && this.onScene(h.target)) kind = this.screenOf(h.target) ?? this.pickDevice(h.x, h.y);
+    const actionable = kind !== null && (this.view.kind === 'desk' || kind !== this.view.device);
+    this.opts.sizeSource.classList.toggle('can-pick', actionable);
+  };
   private readonly onPointerDown = (e: PointerEvent) => {
+    this.press = { x: e.clientX, y: e.clientY };
     if (this.disposed || !this.zoomed || (e.pointerType === 'mouse' && e.button !== 0)) return;
     if (e.target instanceof Element && !this.canStartDrag(e.target)) return;
     if (this.pinch) return;
@@ -152,7 +210,7 @@ export class DeskRuntime {
   /** Drag may start on the scene and on passive parts of the device screen, never on controls or scrollers. */
   private canStartDrag(el: Element): boolean {
     if (el.closest('app-detail-drawer, app-viewport-controls, button, a, input, select, textarea, [role="dialog"]')) return false;
-    for (let n: Element | null = el; n && n.tagName !== 'APP-SCREEN'.toString() && n !== document.body; n = n.parentElement) {
+    for (let n: Element | null = el; n && n.tagName !== 'APP-SCREEN' && n !== document.body; n = n.parentElement) {
       const cs = getComputedStyle(n);
       if (/(auto|scroll)/.test(cs.overflowY) && n.scrollHeight > n.clientHeight + 1) return false;
     }
@@ -230,25 +288,52 @@ export class DeskRuntime {
     this.invalidate();
   };
 
-  constructor(private readonly opts: DeskRuntimeOptions) {
-    this.view = { kind: 'desk', device: opts.initialDevice, drawer: false };
-    this.tier = detectTier(window);
-    const quality = settingsFor(this.tier);
+  /**
+   * Builds the scene in stages (the page paints its progress in between) and compiles every shader before the
+   * first frame. Rejects when WebGL is unavailable; the caller turns that into the HTML fallback.
+   */
+  static async create(opts: DeskRuntimeOptions): Promise<DeskRuntime> {
+    const tier = detectTier(window);
+    const quality = settingsFor(tier);
+    const renderer = new WebGLRenderer({ canvas: opts.canvas, antialias: quality.antialias, alpha: true, powerPreference: 'high-performance' });
+    let runtime: DeskRuntime | null = null;
+    let desk: DeskScene | null = null;
+    try {
+      renderer.setClearColor(new Color(0x000000), 0);
+      renderer.outputColorSpace = SRGBColorSpace;
+      renderer.toneMapping = ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.0;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.maxPixelRatio));
+      desk = await buildDeskScene(renderer, quality, {
+        onAssetReady: () => runtime?.invalidate(),
+        onStage: opts.onStage,
+        cancelled: opts.cancelled,
+      });
+      await renderer.compileAsync(desk.scene, new PerspectiveCamera());
+      if (opts.cancelled()) throw new SceneBuildCancelled();
+      if (renderer.getContext().isContextLost()) throw new Error('WebGL context lost while loading');
+      opts.onStage('shaders');
+      return (runtime = new DeskRuntime(opts, renderer, desk, tier));
+    } catch (err) {
+      desk?.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+      throw err;
+    }
+  }
 
-    // Throws when WebGL is unavailable; the caller turns that into the HTML fallback.
-    this.renderer = new WebGLRenderer({ canvas: opts.canvas, antialias: quality.antialias, alpha: true, powerPreference: 'high-performance' });
-    this.renderer.setClearColor(new Color(0x000000), 0);
-    this.renderer.outputColorSpace = SRGBColorSpace;
-    this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.maxPixelRatio));
-
-    this.desk = buildDeskScene(this.renderer, quality, () => this.invalidate());
+  private constructor(
+    private readonly opts: DeskRuntimeOptions,
+    private readonly renderer: WebGLRenderer,
+    private readonly desk: DeskScene,
+    private tier: QualityTier,
+  ) {
+    this.view = { kind: 'desk', device: opts.initialDevice, host: opts.initialDevice, drawer: false };
     this.poses = new PoseCalculator(this.desk.devices);
     this.desk.scene.updateMatrixWorld(true);
     this.poses.refresh();
-    this.desk.devices.laptop.setActive(opts.initialDevice === 'laptop');
-    this.desk.devices.phone.setActive(opts.initialDevice === 'phone');
+    const { laptop, phone } = this.desk.deviceGroups;
+    this.deviceBounds = { laptop: new Box3().setFromObject(laptop), phone: new Box3().setFromObject(phone) };
 
     this.cssRenderer = new CSS3DRenderer({ element: opts.cssHost });
     this.cssObject = new CSS3DObject(opts.screenElement);
@@ -264,6 +349,7 @@ export class DeskRuntime {
     document.addEventListener('visibilitychange', this.onVisibility);
     this.parallaxEnabled = window.matchMedia('(pointer: fine)').matches;
     window.addEventListener('pointermove', this.onPointerMove, { passive: true });
+    window.addEventListener('click', this.onClick);
     window.addEventListener('pointerdown', this.onPointerDown, { passive: true });
     window.addEventListener('pointermove', this.onPointerDrag, { passive: true });
     window.addEventListener('pointerup', this.onPointerUp, { passive: true });
@@ -304,13 +390,14 @@ export class DeskRuntime {
     const prev = this.view;
     const kindChanged = view.kind !== prev.kind;
     const deviceChanged = view.device !== prev.device;
-    const drawerChanged = view.drawer !== prev.drawer && view.device === 'laptop';
+    const drawerChanged = view.drawer !== prev.drawer;
     this.view = view;
-    if (deviceChanged) this.applyDevice();
+    if (view.host !== prev.host) this.applyDevice();
+    this.opts.sizeSource.classList.remove('can-pick');
     if (!kindChanged && !deviceChanged && !drawerChanged) return;
     this.bakeZoom(); // navigation always returns to the canonical pose for the new state
-    if (view.kind !== 'desk' || view.device !== 'laptop') this.parallaxTarget.set(0, 0, 0);
-    const ms = this.reducedMotion ? 0 : kindChanged ? MOVE_MS : deviceChanged ? MOVE_MS * 0.7 : SHIFT_MS;
+    if (view.kind !== 'desk' || view.host !== 'laptop') this.parallaxTarget.set(0, 0, 0);
+    const ms = this.reducedMotion ? 0 : kindChanged ? MOVE_MS : deviceChanged ? MOVE_MS * 0.8 : SHIFT_MS;
     this.director.retarget(this.poseFor(view), ms);
     this.opts.onMoving(ms > 0);
     this.invalidate();
@@ -375,11 +462,13 @@ export class DeskRuntime {
     if (this.disposed) return;
     this.disposed = true;
     cancelAnimationFrame(this.raf);
+    cancelAnimationFrame(this.hoverRaf);
     this.resizeObserver.disconnect();
     this.opts.canvas.removeEventListener('webglcontextlost', this.onContextLost);
     this.opts.canvas.removeEventListener('webglcontextrestored', this.onContextRestored);
     document.removeEventListener('visibilitychange', this.onVisibility);
     window.removeEventListener('pointermove', this.onPointerMove);
+    window.removeEventListener('click', this.onClick);
     window.removeEventListener('pointerdown', this.onPointerDown);
     window.removeEventListener('pointermove', this.onPointerDrag);
     window.removeEventListener('pointerup', this.onPointerUp);
@@ -392,6 +481,7 @@ export class DeskRuntime {
     window.removeEventListener('keydown', this.onKey);
     this.cssScene.remove(this.cssObject);
     this.setCompanion(null);
+    this.opts.sizeSource.classList.remove('can-pick');
     if (this.opts.cssHost.contains(this.opts.screenElement)) this.opts.screenElement.remove();
     this.opts.screenElement.style.cssText = '';
     this.cssRenderer.domElement.replaceChildren();
@@ -404,7 +494,7 @@ export class DeskRuntime {
 
   private poseFor(view: DeskView): CameraPose {
     return view.kind === 'desk'
-      ? this.poses.desk(this.viewport, view.device)
+      ? this.poses.desk(this.viewport, view.host)
       : this.poses.focus(this.viewport, view.drawer ? drawerWidthFor(this.viewport.width) : 0, view.device);
   }
 
@@ -607,7 +697,8 @@ export class DeskRuntime {
 
   /** Point the DOM layer and the alpha "hole" at the active device. */
   private applyDevice(): void {
-    const kind = this.view.device;
+    const kind = this.view.host;
+    if (kind === 'phone') this.desk.showIdleWallpaper(); // the MacBook's display is idle in phone layouts
     const display = this.desk.devices[kind];
     const companion = kind === 'laptop' ? this.companion : null;
     this.desk.devices.laptop.setActive(kind === 'laptop');
@@ -738,7 +829,7 @@ export class DeskRuntime {
 
   private render(): void {
     this.renderer.render(this.desk.scene, this.camera);
-    const kind = this.view.device;
+    const kind = this.view.host; // the CSS layer's scale is defined by the display that hosts the primary screen
     const k = SCREEN_RESOLUTION[kind].width / this.desk.devices[kind].width;
     this.cssCamera.fov = this.camera.fov;
     this.cssCamera.aspect = this.camera.aspect;

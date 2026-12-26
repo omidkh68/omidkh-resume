@@ -17,8 +17,14 @@ import { I18n } from '../i18n/i18n';
       </button>
     } @else if (scene.active() && isPhone()) {
       <button type="button" class="pill open-phone" (click)="scene.engagePhone()">{{ t().controls.openPhone }}</button>
-    } @else if (scene.active()) {
-      <p class="hint" role="note">{{ t().controls.hint }}</p>
+    }
+    @if (scene.active() && !isPhone()) {
+      <!-- Keyboard equivalent of clicking a device; appears only while focused. -->
+      @if (usingPhone()) {
+        <button type="button" class="pill use-device" (click)="use('laptop')">{{ t().controls.openLaptop }}</button>
+      } @else {
+        <button type="button" class="pill use-device" (click)="use('phone')">{{ t().controls.openPhone }}</button>
+      }
     }
 
     <div class="tools">
@@ -62,7 +68,15 @@ export class ViewportControls {
     () => this.nav.focusTarget() !== null || (this.scene.active() && this.isPhone() && this.scene.phoneEngaged()),
   );
 
+  protected readonly usingPhone = computed(() => this.scene.selected() === 'phone' && this.nav.focusTarget() !== null);
+
+  protected use(device: 'laptop' | 'phone'): void {
+    this.scene.selected.set(device);
+    this.nav.dock();
+  }
+
   protected backToDesk(): void {
+    this.scene.selected.set('laptop');
     this.scene.leavePhone();
     this.nav.backToDesk();
   }

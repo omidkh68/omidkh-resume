@@ -3,7 +3,7 @@ import fs from 'fs';
 import { launch as hlaunch } from './lib.mjs';
 const require = createRequire(import.meta.url);
 const axeSrc = fs.readFileSync('/home/omidkh68/Workspace/Sites/portal-ui/node_modules/axe-core/axe.min.js', 'utf8');
-const out = '/tmp/claude-1000/s/037104594286/scratchpad/shots/';
+const out = (process.env.OUT || '.') + '/';
 const BASE = process.env.BASE || 'http://localhost:4300';
 const results = [];
 const rec = (name, ok, detail = '') => { results.push({ name, ok, detail }); console.log(ok ? 'PASS' : 'FAIL', name, detail); };
@@ -19,7 +19,8 @@ async function fresh(browser, vp = { width: 1440, height: 900 }, opts = {}) {
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   return { ctx, page, errors };
 }
-const ready = (p) => p.waitForFunction(() => window.__desk && window.__desk.stats().framesRendered >= 2 && !window.__desk.moving, null, { timeout: 60000 });
+// Interactive = scene revealed, loader gone (it has a 0.45 s exit), first frames drawn, camera idle.
+const ready = (p) => p.waitForFunction(() => window.__desk && document.querySelector('app-root.mode-3d') && !document.querySelector('app-scene-loader') && window.__desk.stats().framesRendered >= 2 && !window.__desk.moving, null, { timeout: 60000 });
 // State-synchronised settle: a short minimum wait (lets effects run), then wait for the real camera-idle signal.
 const settle = async (page, ms = 1500) => {
   await page.waitForTimeout(Math.min(ms, 500));
@@ -93,7 +94,7 @@ if (run('flow')) {
     await p2.goto(BASE + '/'); await ready(p2);
     await p2.getByRole('button', { name: /Projects/ }).first().click(); await settle(p2, 1600);
     await p2.locator('#portfolio-screen .card').first().click(); await settle(p2, 1200);
-    rec('5 detail URL pushed', (await state(p2)).url === '/projects/preview-project-a');
+    rec('5 detail URL pushed', (await state(p2)).url === '/projects/iris');
     await p2.goBack(); await settle(p2, 1200);
     const d3 = await state(p2);
     rec('5 browser Back closes detail (stays in section)', d3.url === '/projects' && (await p2.evaluate(() => document.querySelector('div.drawer').hasAttribute('inert'))), JSON.stringify(d3));
@@ -103,9 +104,9 @@ if (run('flow')) {
     await p2.goForward(); await settle(p2, 1800);
     rec('5 browser Forward re-enters section', (await state(p2)).url === '/projects');
     await p2.getByRole('button', { name: /Back to desk/ }).click(); await settle(p2, 1500);
-    await p2.goto(BASE + '/skills/preview-skill-a1'); await ready(p2);
+    await p2.goto(BASE + '/skills/angular'); await ready(p2);
     const dl = await state(p2);
-    rec('5 deep link opens section + drawer', dl.h2 === 'Skills' && dl.url === '/skills/preview-skill-a1' && dl.moving === false, JSON.stringify(dl));
+    rec('5 deep link opens section + drawer', dl.h2 === 'Skills' && dl.url === '/skills/angular' && dl.moving === false, JSON.stringify(dl));
     await h.ctx.close();
   }
   rec('flow no console errors', errors.filter((e) => !/vite|favicon/.test(e)).length === 0, errors.join(' || ').slice(0, 400));
@@ -151,6 +152,8 @@ if (run('cycles')) {
   const { ctx, page, errors } = await fresh(browser);
   await page.goto(BASE + '/'); await ready(page);
   const snap = () => page.evaluate(async () => ({ stats: window.__desk?.stats(), heap: performance.memory?.usedJSHeapSize, nodes: document.getElementsByTagName('*').length }));
+  // The first docking uploads what the wide shot never drew; leaks are measured from there on.
+  await page.getByRole('button', { name: /Projects/ }).first().click(); await settle(page); await page.getByRole('button', { name: 'Back to desk' }).click(); await settle(page);
   const before = await snap();
   const secs = ['Projects', 'Work Experience', 'Skills', 'Contact'];
   const samples = [];
@@ -268,11 +271,11 @@ if (run('nogl') || run('failchunk') || run('ctxloss')) {
     await settle(page, 800);
     const info = await page.evaluate(() => ({ notice: document.querySelector('.notice')?.textContent?.trim(), nav: document.querySelectorAll('.intro-nav button').length, canvas: !!document.querySelector('canvas') }));
     rec('6 WebGL context loss -> HTML fallback', /graphics context was lost/.test(info.notice || '') && info.nav === 4 && !info.canvas, JSON.stringify(info));
-    await page.getByRole('button', { name: 'Try 3D again' }).click(); await settle(page, 3500);
+    await page.getByRole('button', { name: 'Try 3D again' }).click(); await page.waitForFunction(() => document.querySelector('app-root.mode-3d canvas'), null, { timeout: 30000 }).catch(() => {}); await settle(page);
     const back = await page.evaluate(() => ({ canvas: !!document.querySelector('canvas'), flat: document.querySelector('app-screen').classList.contains('flat') }));
     rec('6 retry after context loss restores 3D', back.canvas && !back.flat, JSON.stringify(back));
     await ctx.close(); await b.close();
   }
 }
-fs.writeFileSync('/tmp/claude-1000/s/037104594286/scratchpad/results-' + (only || 'all') + '.json', JSON.stringify(results, null, 1));
+fs.writeFileSync((process.env.OUT || '.') + '/results-' + (only || 'all') + '.json', JSON.stringify(results, null, 1));
 console.log(`\n${results.filter((r) => r.ok).length}/${results.length} passed`);

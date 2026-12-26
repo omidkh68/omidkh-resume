@@ -1,17 +1,17 @@
 :host { display: block; }
 .flat-slot { position: relative; z-index: 1; }
+.flat-slot.has-notice { padding-bottom: 14rem; } /* the page can always scroll clear of the notice */
 :host(.mode-3d) .flat-slot { position: fixed; width: 0; height: 0; overflow: hidden; }
 .skip-link {
   position: fixed; z-index: 100; left: 1rem; top: 1rem; transform: translateY(-200%);
   padding: 0.7rem 1.1rem; border-radius: 0.5rem; background: #f0b95f; color: #14110a; border: 0; font: 600 1rem var(--font);
 }
 .skip-link:focus-visible { transform: none; outline: 3px solid #fff; outline-offset: 2px; }
-.loader, .notice {
+.notice {
   position: fixed; z-index: 40; display: flex; align-items: center; justify-content: center; gap: 1rem; flex-wrap: wrap;
   color: #efece4; font: 500 1rem/1.4 var(--font); text-align: center;
 }
-.loader { inset: 0; flex-direction: column; background: #0b0908; }
 .notice { right: 1rem; bottom: 1rem; max-width: min(28rem, calc(100vw - 2rem)); padding: 0.9rem 1.1rem; border-radius: 0.9rem; background: #1c1f25; border: 1px solid rgb(255 255 255 / 0.2); text-align: start; }
-.loader p, .notice p { margin: 0; }
-.loader button, .notice button { min-height: 2.75rem; padding: 0.5rem 1.1rem; border-radius: 99rem; background: transparent; color: inherit; border: 1px solid rgb(255 255 255 / 0.4); font: inherit; cursor: pointer; }
-.loader button:focus-visible, .notice button:focus-visible { outline: 3px solid #f0b95f; outline-offset: 2px; }
+.notice p { margin: 0; }
+.notice button { min-height: 2.75rem; padding: 0.5rem 1.1rem; border-radius: 99rem; background: transparent; color: inherit; border: 1px solid rgb(255 255 255 / 0.4); font: inherit; cursor: pointer; }
+.notice button:focus-visible { outline: 3px solid #f0b95f; outline-offset: 2px; }

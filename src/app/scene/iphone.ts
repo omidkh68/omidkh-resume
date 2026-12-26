@@ -14,17 +14,15 @@ import {
   ShapeGeometry,
   Vector2,
 } from 'three';
-import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { DeviceDisplay } from './device';
 import { roundedRectShape, slab } from './shapes';
 
 /**
  * iPhone 17 Pro (Cosmic Orange aluminium unibody). Envelope from Apple's published specification:
  * 150.0 x 71.9 x 8.75 mm, 6.3-inch 2622 x 1206 display (aspect 2.174, so 66.9 x 145.4 mm active area).
- * Button positions, bezel and corner radii are estimated from Apple's photographs. The phone lies
- * face-up; its raised rear camera plateau (full-width band over the top ~36 % of the back, three lens
- * barrels in a triangle, flash, LiDAR and microphone) is real geometry, and because the plateau is
- * ~3.6 mm tall the phone rests tilted ~2 degrees on it, as the real device does.
+ * Button positions, bezel and corner radii are estimated from Apple's photographs. The raised rear camera
+ * plateau (full-width band over the top ~36 % of the back, three lens barrels in a triangle, flash, LiDAR and
+ * microphone) is real geometry; the desk stand supports the flat back below it.
  */
 export const IPHONE = {
   width: 0.0719,
@@ -63,18 +61,11 @@ export function buildIphone(): { group: Group; display: DeviceDisplay } {
 
   const group = new Group();
   group.name = 'iphone-17-pro';
-  // Resting pose: the bottom edge and the plateau's lower edge touch the desk; the top end lifts by the plateau.
-  const { plateauDepth: PD, plateauHeight: PH } = IPHONE;
-  const tilt = new Group();
-  tilt.position.z = H / 2;
-  tilt.rotation.x = Math.atan(PH / (H - PD));
-  group.add(tilt);
-  const inner = new Group();
-  inner.position.z = -H / 2;
-  tilt.add(inner);
+  // Local frame: back face on y = 0, screen facing +y, top edge towards -z. The desk stand's cradle carries it.
+  const inner = group;
 
-  // Body (shape's Y axis becomes the phone's length, laid flat on the desk).
-  const body = new Mesh(toCreasedNormals(slab(W, H, T, 0.0105, 0.0016).rotateX(-Math.PI / 2), 0.7), frame);
+  // Body (shape's Y axis becomes the phone's length).
+  const body = new Mesh(slab(W, H, T, 0.0105, 0.0016).rotateX(-Math.PI / 2), frame);
   body.name = 'iphone-body';
   body.position.y = T / 2;
   body.castShadow = true;
@@ -106,7 +97,7 @@ export function buildIphone(): { group: Group; display: DeviceDisplay } {
 
   buildCameraPlateau(inner, frame, black);
 
-  // Display anchor: +z = screen normal (world up when lying flat), +y = screen top (-z on the desk).
+  // Display anchor: +z = screen normal (the group's +y), +y = screen top (the group's -z).
   const anchor = new Object3D();
   anchor.name = 'display-anchor-phone';
   anchor.rotation.x = -Math.PI / 2;
@@ -169,7 +160,7 @@ function buildCameraPlateau(parent: Group, frame: MeshPhysicalMaterial, black: M
   rear.add(patch);
 
   // The plateau itself: same aluminium, full width, rounded lower corners (the slab's own corners).
-  const plateau = new Mesh(toCreasedNormals(slab(W - 0.0004, PD, PH, 0.0085, 0.0011).rotateX(-Math.PI / 2), 0.7), frame);
+  const plateau = new Mesh(slab(W - 0.0004, PD, PH, 0.0085, 0.0011).rotateX(-Math.PI / 2), frame);
   plateau.name = 'camera-plateau';
   plateau.position.set(0, -PH / 2 + 0.0002, -H / 2 + PD / 2);
   plateau.castShadow = true;

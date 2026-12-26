@@ -1,6 +1,6 @@
 /**
- * Typed content boundary. Phase 2 supplies real data through
- * `portfolio.content.ts`; nothing in the scene or camera code reads these types.
+ * Typed content boundary. The owner's data lives in `portfolio.content.ts`; nothing in the scene or camera
+ * code reads these types. Null / empty optional parts are simply not rendered.
  */
 export type SectionId = 'projects' | 'experience' | 'skills' | 'contact';
 
@@ -14,6 +14,8 @@ export interface ImageAsset {
 export interface Profile {
   readonly fullName: string | null;
   readonly title: string | null;
+  /** Two or three sentences for the home screen. */
+  readonly summary: string | null;
   readonly coreSkills: readonly string[];
   readonly portrait: ImageAsset | null;
 }
@@ -23,14 +25,28 @@ export interface ProjectLink {
   readonly url: string;
 }
 
+/** Pointer to another item, e.g. where a skill was applied. */
+export interface ItemRef {
+  readonly section: 'projects' | 'experience';
+  readonly id: string;
+}
+
+export interface ProjectGroup {
+  readonly id: string;
+  readonly name: string;
+}
+
 export interface ProjectItem {
   readonly id: string;
+  /** Id of a ProjectGroup. */
+  readonly group: string;
+  readonly organisation: string | null;
   readonly title: string;
   readonly summary: string;
   readonly cover: ImageAsset | null;
   readonly gallery: readonly ImageAsset[];
   readonly overview: string;
-  readonly contribution: string;
+  readonly contribution: string | null;
   readonly technologies: readonly string[];
   readonly outcomes: readonly string[];
   readonly links: readonly ProjectLink[];
@@ -50,10 +66,19 @@ export interface ExperienceItem {
   readonly isPreview: boolean;
 }
 
+export interface EducationItem {
+  readonly id: string;
+  readonly degree: string;
+  readonly school: string;
+  readonly period: string;
+}
+
 export interface SkillItem {
   readonly id: string;
   readonly name: string;
-  readonly description: string;
+  /** Null: the skill is listed without a detail view. */
+  readonly description: string | null;
+  readonly usedIn: readonly ItemRef[];
 }
 
 export interface SkillCategory {
@@ -76,8 +101,10 @@ export interface ContactMethod {
 
 export interface PortfolioContent {
   readonly profile: Profile;
+  readonly projectGroups: readonly ProjectGroup[];
   readonly projects: readonly ProjectItem[];
   readonly experience: readonly ExperienceItem[];
+  readonly education: readonly EducationItem[];
   readonly skillCategories: readonly SkillCategory[];
   readonly contacts: readonly ContactMethod[];
 }

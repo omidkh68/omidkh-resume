@@ -75,7 +75,7 @@ export class DetailDrawer {
           injector: this.injector,
         });
       } else if (!open && this.wasOpen) {
-        this.detail.restoreFocus(document.querySelector<HTMLElement>('app-screen h1'));
+        this.detail.restoreFocus(document.querySelector<HTMLElement>('app-screen:not([aria-hidden]) h1'));
       }
       this.wasOpen = open;
     });

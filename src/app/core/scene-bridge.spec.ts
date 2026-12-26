@@ -1,3 +1,4 @@
+import { LOAD_STAGES } from './load-progress';
 import { SceneBridge } from './scene-bridge';
 
 describe('SceneBridge phone intro', () => {
@@ -34,5 +35,21 @@ describe('SceneBridge phone intro', () => {
     expect(b.failure()).toBe('context');
     b.begin();
     expect(b.failure()).toBeNull();
+  });
+
+  it('reports progress from finished stages only: monotonic, 100 exactly when all are done', () => {
+    const b = new SceneBridge();
+    const seen = [b.progress()];
+    for (const stage of LOAD_STAGES) {
+      b.complete(stage);
+      b.complete(stage); // repeats never double-count
+      seen.push(b.progress());
+    }
+    expect(seen[0]).toBe(0);
+    expect(seen.at(-1)).toBe(100);
+    expect(seen.slice(0, -1).every((v) => v < 100)).toBe(true);
+    expect(seen.every((v, i) => i === 0 || v > seen[i - 1]!)).toBe(true);
+    b.begin();
+    expect(b.progress()).toBe(0);
   });
 });

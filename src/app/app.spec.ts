@@ -20,11 +20,11 @@ describe('App (HTML view, no WebGL)', () => {
     return { fixture, el: fixture.nativeElement as HTMLElement, router: TestBed.inject(Router) };
   }
 
-  it('renders exactly four primary navigation controls and labelled placeholders', async () => {
+  it('renders exactly four primary navigation controls and the owner\'s profile', async () => {
     const { el } = await setup();
     const labels = Array.from(el.querySelectorAll('.intro-nav button .nav-label')).map((b) => b.textContent?.trim());
     expect(labels).toEqual(['Projects', 'Work Experience', 'Skills', 'Contact']);
-    expect(el.querySelector('h1')?.textContent).toContain('Full name goes here');
+    expect(el.querySelector('h1')?.textContent).toContain('Omid Khosrojerdi');
   });
 
   it('opens a section, then the drawer from a card click', async () => {
@@ -34,15 +34,16 @@ describe('App (HTML view, no WebGL)', () => {
     expect(el.querySelector('app-screen h1')?.textContent).toContain('Projects');
     el.querySelector<HTMLButtonElement>('.card')!.click();
     await fixture.whenStable();
-    expect(router.url).toBe('/projects/preview-project-a');
+    expect(router.url).toBe('/projects/iris');
     const drawer = el.querySelector('div.drawer')!;
     expect(drawer.getAttribute('inert')).toBeNull();
-    expect(drawer.textContent).toContain('Screenshot slot');
+    expect(drawer.textContent).toContain('My contribution');
+    expect(drawer.textContent).not.toMatch(/slot|placeholder/i); // missing optional parts are omitted, not faked
   });
 
   it('Escape closes a drawer that was opened directly from a URL', async () => {
     const { fixture, el, router } = await setup();
-    await router.navigateByUrl('/projects/preview-project-b');
+    await router.navigateByUrl('/projects/security-guardian');
     await fixture.whenStable();
     expect(el.querySelector('div.drawer')!.getAttribute('inert')).toBeNull();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
@@ -57,7 +58,7 @@ describe('App (HTML view, no WebGL)', () => {
   });
 
   it('shows empty states when there is no content', async () => {
-    TestBed.overrideProvider(ContentStore, { useValue: { content: signal(PORTFOLIO_CONTENT.en), resolve: () => null } });
+    TestBed.overrideProvider(ContentStore, { useValue: { content: signal({ ...PORTFOLIO_CONTENT.en, skillCategories: [] }), resolve: () => null } });
     const { fixture, el, router } = await setup();
     await router.navigateByUrl('/skills');
     await fixture.whenStable();
@@ -84,5 +85,33 @@ describe('App (HTML view, no WebGL)', () => {
     expect(router.url).toBe('/projects');
     expect(localStorage.getItem('portfolio.locale')).toBe('fa');
     TestBed.inject(I18n).set('en');
+  });
+
+  it('shows the real portrait and both exact names', async () => {
+    const { fixture, el } = await setup();
+    const img = el.querySelector<HTMLImageElement>('.portrait img')!;
+    expect(img.getAttribute('src')).toContain('assets/portrait/');
+    expect(img.alt).toBe('Portrait of Omid Khosrojerdi');
+    TestBed.inject(I18n).set('fa');
+    await fixture.whenStable();
+    expect(el.querySelector('h1')?.textContent?.trim()).toBe('امید خسروجردی');
+    TestBed.inject(I18n).set('en');
+  });
+
+  it('gives index, text and arrow of every menu card their own slot', async () => {
+    const { el } = await setup();
+    for (const card of el.querySelectorAll('.nav-card')) {
+      expect([...card.children].map((c) => c.classList[0])).toEqual(['nav-index', 'nav-text', 'nav-arrow']);
+    }
+  });
+
+  it('opens external contact links safely and never lists a phone number', async () => {
+    const { fixture, el, router } = await setup();
+    await router.navigateByUrl('/contact');
+    await fixture.whenStable();
+    const links = [...el.querySelectorAll<HTMLAnchorElement>('.contact-list a')];
+    expect(links.length).toBe(4);
+    for (const a of links.filter((l) => l.href.startsWith('https:'))) expect(a.rel).toBe('noopener noreferrer');
+    expect(links.some((a) => a.href.startsWith('tel:'))).toBe(false);
   });
 });

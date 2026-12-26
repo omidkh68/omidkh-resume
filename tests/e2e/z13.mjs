@@ -16,13 +16,13 @@ for (let i = 0; i < 4; i++) { await page.mouse.wheel(0, -300); await page.waitFo
 const p2 = await page.evaluate(() => ({ pose: window.__desk.poseNow(), screen: document.querySelector('app-screen').getBoundingClientRect().toJSON() }));
 ok('Z3 zoom-in over empty space converges on the laptop (screen centre near viewport centre, bigger)', Math.abs(p2.screen.x + p2.screen.width / 2 - 720) < 260 && p2.screen.width > 600, JSON.stringify({ cx: p2.screen.x + p2.screen.width / 2, w: p2.screen.width }));
 ok('Z4 zoom-out button appears after zooming in', (await zoomOutBtn.count()) === 1);
-await page.screenshot({ path: 'z13-zoomed.png' });
+await page.screenshot({ path: (process.env.OUT || '.') + '/z13-zoomed.png' });
 // drag
 const before = await page.evaluate(() => window.__desk.poseNow().target);
 await page.mouse.move(700, 700); await page.mouse.down(); await page.mouse.move(520, 650, { steps: 8 }); await page.mouse.up(); await idle();
 const after = await page.evaluate(() => window.__desk.poseNow().target);
 ok('Z5 drag pans the target', Math.hypot(...after.map((v, i) => v - before[i])) > 0.01, JSON.stringify({ before, after }));
-await page.screenshot({ path: 'z13-dragged.png' });
+await page.screenshot({ path: (process.env.OUT || '.') + '/z13-dragged.png' });
 for (let i = 0; i < 40; i++) { await page.mouse.move(700, 700); await page.mouse.down(); await page.mouse.move(100, 700, { steps: 4 }); await page.mouse.up(); }
 await idle();
 const far = await page.evaluate(() => window.__desk.poseNow().target);

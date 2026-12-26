@@ -1,5 +1,5 @@
 import { launch, openPage } from './lib.mjs';
-const OUT = './evidence/phase-1.3/after/';
+const OUT = (process.env.OUT || '.') + '/';
 const b = await launch();
 const R = []; const ok = (n, c, d = '') => { R.push(c); console.log(c ? 'PASS' : 'FAIL', n, d); };
 const errs = [];

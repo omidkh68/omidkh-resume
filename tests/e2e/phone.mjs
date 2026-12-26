@@ -59,7 +59,7 @@ const docked = async (p) => { await ready(p); await p.getByRole('button', { name
 }
 { // deep link
   const { ctx, page } = await mk();
-  await page.goto(BASE + '/projects/preview-project-a'); await ready(page); await w(page, 300);
+  await page.goto(BASE + '/projects/iris'); await ready(page); await w(page, 300);
   const s = await page.evaluate(() => ({ u: location.pathname, h: document.querySelector('#portfolio-screen .view h1')?.textContent?.trim(), drawer: !document.querySelector('div.drawer').hasAttribute('inert') }));
   rec('P7 deep link on phone opens section + drawer', s.h === 'Projects' && s.drawer && !(await moving(page)), JSON.stringify(s));
   await ctx.close();

@@ -1,5 +1,7 @@
 import { Object3D, Quaternion, Vector3 } from 'three';
 import { DeviceDisplay, DeviceKind } from './device';
+import { drawerWidthFor } from './layout';
+import { slab } from './shapes';
 import { CameraDirector, CameraPose, PoseCalculator, easeInOutCubic } from './camera-director';
 
 const pose = (x: number, fov = 30): CameraPose => ({
@@ -44,6 +46,28 @@ describe('CameraDirector', () => {
     const d = new CameraDirector(pose(0));
     d.retarget(pose(3), 0);
     expect(d.moving).toBe(false);
+  });
+});
+
+describe('slab', () => {
+  it('has the requested envelope, unit normals and outward winding', () => {
+    const g = slab(0.3, 0.2, 0.012, 0.0125, 0.0036);
+    g.computeBoundingBox();
+    const size = g.boundingBox!.getSize(new Vector3());
+    expect(size.x).toBeCloseTo(0.3, 6);
+    expect(size.y).toBeCloseTo(0.2, 6);
+    expect(size.z).toBeCloseTo(0.012, 6);
+    const p = g.getAttribute('position');
+    const n = g.getAttribute('normal');
+    const idx = g.getIndex()!;
+    const v = (i: number) => new Vector3().fromBufferAttribute(p, i);
+    for (let t = 0; t < idx.count; t += 3) {
+      const [a, b, c] = [idx.getX(t), idx.getX(t + 1), idx.getX(t + 2)];
+      const face = v(b).sub(v(a)).cross(v(c).sub(v(a)));
+      const normal = new Vector3().fromBufferAttribute(n, a);
+      expect(normal.length()).toBeCloseTo(1, 5);
+      if (face.length() > 1e-12) expect(face.dot(normal)).toBeGreaterThan(0);
+    }
   });
 });
 
@@ -106,10 +130,13 @@ describe('PoseCalculator', () => {
     expect(b.fov).toBe(a.fov);
   });
 
-  it('the drawer never moves the phone pose', () => {
+  it('beside the phone the drawer shifts the camera on wide viewports; on compact ones it covers the screen', () => {
     const c = calculator();
-    const a = c.focus({ width: 390, height: 844 }, 0, 'phone');
-    const b = c.focus({ width: 390, height: 844 }, 480, 'phone');
+    const wide = { width: 1440, height: 900 };
+    expect(c.focus(wide, drawerWidthFor(1440), 'phone').position.distanceTo(c.focus(wide, 0, 'phone').position)).toBeGreaterThan(0.01);
+    const vp = { width: 390, height: 844 };
+    const a = c.focus(vp, 0, 'phone');
+    const b = c.focus(vp, drawerWidthFor(vp.width), 'phone');
     expect(b.position.distanceTo(a.position)).toBeLessThan(1e-9);
   });
 

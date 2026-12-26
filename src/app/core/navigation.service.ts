@@ -103,6 +103,11 @@ export class NavigationService {
     void this.router.navigate(phoneDocked ? ['/'] : ['/home']);
   }
 
+  /** A device was picked at the desk: dock on its first screen. Already docked: nothing to change. */
+  dock(): void {
+    if (this.focusTarget() === null) void this.router.navigate(['/home']);
+  }
+
   backToDesk(): void {
     this.appDetailDepth = 0;
     if (this.section() === null && !this.home()) return;

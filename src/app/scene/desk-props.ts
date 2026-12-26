@@ -23,9 +23,8 @@ import {
   Vector3,
 } from 'three';
 import { ExtrudeGeometry, Path, RepeatWrapping } from 'three';
-import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { coffeeTexture, leatherMaps, linenMaps, meshFabric, pageEdgeTexture, panelTexture } from './textures';
-import { roundedRectShape, slab } from './shapes';
+import { roundedRectShape, slab, smoothProfile } from './shapes';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
 /** Supporting desk objects: visual context only, no interactions in Phase 1.x. */
@@ -80,22 +79,22 @@ export function buildLamp(ctx: PropContext): { group: Group; light: PointLight }
   // Weighted base: turned brass foot sitting on the desk (profile starts at y = 0).
   const foot = shadowMesh(
     new LatheGeometry(
-      [new Vector2(0, 0), new Vector2(0.056, 0), new Vector2(0.058, 0.002), new Vector2(0.058, 0.007), new Vector2(0.05, 0.013), new Vector2(0.02, 0.016), new Vector2(0.0075, 0.02), new Vector2(0, 0.02)],
-      64,
+      smoothProfile([[0.054, 0], [0.0568, 0.0008], [0.058, 0.003], [0.058, 0.006], [0.0555, 0.0092], [0.048, 0.0125], [0.034, 0.0148], [0.02, 0.0162], [0.011, 0.0178], [0.0072, 0.0205], [0.0042, 0.024]], 48),
+      112,
     ),
     brass,
   );
   group.add(foot);
   // Rubber pad so the foot visibly rests on (and grips) the desk.
-  const pad = new Mesh(new CylinderGeometry(0.052, 0.052, 0.0012, 48), new MeshStandardMaterial({ name: 'rubber', color: 0x161616, roughness: 0.9 }));
+  const pad = new Mesh(new CylinderGeometry(0.052, 0.052, 0.0012, 96), new MeshStandardMaterial({ name: 'rubber', color: 0x161616, roughness: 0.9 }));
   pad.position.y = 0.0006;
   group.add(pad);
 
   // Continuous stem from the foot up to the shade spider (nothing floats).
-  const stem = shadowMesh(new CylinderGeometry(0.0042, 0.0042, 0.275, 16), brass);
+  const stem = shadowMesh(new CylinderGeometry(0.0042, 0.0042, 0.275, 32), brass);
   stem.position.y = 0.02 + 0.275 / 2 - 0.004;
   group.add(stem);
-  const socket = shadowMesh(new CylinderGeometry(0.014, 0.017, 0.034, 28), new MeshStandardMaterial({ name: 'socket-ceramic', color: 0x2a2623, roughness: 0.5, metalness: 0.2 }));
+  const socket = shadowMesh(new CylinderGeometry(0.014, 0.017, 0.034, 48), new MeshStandardMaterial({ name: 'socket-ceramic', color: 0x2a2623, roughness: 0.5, metalness: 0.2 }));
   socket.position.y = 0.17;
   group.add(socket);
   const collar = shadowMesh(new CylinderGeometry(0.009, 0.009, 0.008, 20), brass);
@@ -118,12 +117,12 @@ export function buildLamp(ctx: PropContext): { group: Group; light: PointLight }
   grommet.position.set(0, 0.007, -0.057);
   group.add(grommet);
 
-  const shade = shadowMesh(new CylinderGeometry(0.066, 0.1, 0.16, 56, 1, true), shadeMat);
+  const shade = shadowMesh(new CylinderGeometry(0.066, 0.1, 0.16, 112, 1, true), shadeMat);
   shade.position.y = 0.215;
   shade.name = 'lamp-shade';
   group.add(shade);
   for (const [y, r] of [[0.135, 0.1], [0.295, 0.066]] as const) {
-    const rim = new Mesh(new TorusGeometry(r, 0.0012, 8, 56), shadeMat);
+    const rim = new Mesh(new TorusGeometry(r, 0.0012, 10, 112), shadeMat);
     rim.rotation.x = Math.PI / 2;
     rim.position.y = y;
     group.add(rim);
@@ -160,7 +159,7 @@ export function buildNotebook(ctx: PropContext): Group {
   const paperMat = new MeshStandardMaterial({ name: 'paper', color: 0xe9e1cd, roughness: 0.95 });
 
   // Boards (true plan corners + bevel), spine (half-round), and the page block between them.
-  const boardGeo = () => toCreasedNormals(slab(W, D, board, 0.006, 0.0009).rotateX(-Math.PI / 2), 0.8);
+  const boardGeo = () => slab(W, D, board, 0.006, 0.0009).rotateX(-Math.PI / 2);
   const back = shadowMesh(boardGeo(), coverMat);
   back.position.set(0, board / 2, 0);
   const front = shadowMesh(boardGeo(), coverMat);
@@ -171,7 +170,7 @@ export function buildNotebook(ctx: PropContext): Group {
   const spineMat = coverMat.clone();
   spineMat.side = DoubleSide;
   // Side = leather; the two half-disc ends show the stacked leaves, as on a real hardback.
-  const spine = shadowMesh(new CylinderGeometry(spineR, spineR, D, 28, 1, false, Math.PI, Math.PI).rotateX(Math.PI / 2), [spineMat, edgeMat, edgeMat]);
+  const spine = shadowMesh(new CylinderGeometry(spineR, spineR, D, 48, 1, false, Math.PI, Math.PI).rotateX(Math.PI / 2), [spineMat, edgeMat, edgeMat]);
   spine.position.set(-W / 2 + 0.0004, T / 2, 0);
   group.add(spine);
 
@@ -286,12 +285,12 @@ export function buildMug(ctx: PropContext): Mug {
     envMapIntensity: 1,
   });
   const profile = [...MUG_OUTER, ...MUG_RIM, ...MUG_INNER].map(([r, y]) => new Vector2(r, y));
-  const body = shadowMesh(new LatheGeometry(profile, 72), ceramic);
+  const body = shadowMesh(new LatheGeometry(profile, 128), ceramic);
   group.add(body);
 
   // Coffee, filled to ~80%.
   const coffee = new Mesh(
-    new CircleGeometry(0.0352, 56),
+    new CircleGeometry(0.0352, 112),
     new MeshPhysicalMaterial({ name: 'coffee', map: coffeeTexture(), roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, metalness: 0 }),
   );
   coffee.rotation.x = -Math.PI / 2;
@@ -307,7 +306,7 @@ export function buildMug(ctx: PropContext): Mug {
     new Vector3(0.0635, 0.032, 0),
     new Vector3(0.0375, 0.022, 0),
   ]);
-  const handle = shadowMesh(new TubeGeometry(curve, 28, 0.0046, 14, false), ceramic);
+  const handle = shadowMesh(new TubeGeometry(curve, 48, 0.0046, 24, false), ceramic);
   handle.scale.z = 0.82;
   group.add(handle);
 
@@ -322,7 +321,7 @@ export function buildMug(ctx: PropContext): Mug {
   }
   const arc = (yHigh - yLow) / outerRadiusAt((yLow + yHigh) / 2);
   const decal = new Mesh(
-    new LatheGeometry(pts, 40, -arc / 2, arc),
+    new LatheGeometry(pts, 56, -arc / 2, arc),
     new MeshPhysicalMaterial({
       name: 'angular-cafe-print',
       transparent: true,
@@ -348,15 +347,22 @@ export function buildSpeaker(ctx: PropContext): { group: Group; glow: ShaderMate
   const group = new Group();
   group.name = 'speaker';
   group.add(blob(ctx, 0.22, 0.22, 0.6));
+  // One continuous silhouette: tucked base, faintly bellied wall and a generous rolled shoulder. The profile is
+  // resampled by arc length, so the knit keeps one even, near-square stitch from the foot to the rim.
+  const profile = smoothProfile(
+    [
+      [0.0400, 0.0000], [0.0448, 0.0010], [0.0486, 0.0042], [0.0509, 0.0095], [0.0520, 0.0180], [0.0526, 0.0420], [0.0528, 0.0750],
+      [0.0526, 0.1060], [0.0520, 0.1240], [0.0508, 0.1360], [0.0484, 0.1455], [0.0448, 0.1516], [0.0405, 0.1545], [0.0360, 0.1550],
+    ],
+    48,
+  );
   const fabric = meshFabric();
-  fabric.map.repeat.set(26, 5);
-  fabric.bumpMap.repeat.set(26, 5);
-  const mat = new MeshStandardMaterial({ name: 'speaker-mesh', map: fabric.map, bumpMap: fabric.bumpMap, bumpScale: 1.2, roughness: 0.85, metalness: 0 });
-  const profile = [
-    new Vector2(0, 0), new Vector2(0.046, 0), new Vector2(0.0505, 0.006), new Vector2(0.0525, 0.02), new Vector2(0.0525, 0.12),
-    new Vector2(0.0515, 0.138), new Vector2(0.047, 0.15), new Vector2(0.04, 0.1545), new Vector2(0, 0.1545),
-  ];
-  group.add(shadowMesh(new LatheGeometry(profile, 72), mat));
+  for (const t of [fabric.map, fabric.bumpMap]) {
+    t.repeat.set(22, 12);
+    t.anisotropy = 8;
+  }
+  const mat = new MeshStandardMaterial({ name: 'speaker-mesh', map: fabric.map, bumpMap: fabric.bumpMap, bumpScale: 1.1, roughness: 0.85, metalness: 0 });
+  group.add(shadowMesh(new LatheGeometry(profile, 96), mat));
   // Touch surface: black glass with a soft multicolour light that slowly drifts (powered-on look). Emissive only:
   // it lights nothing else, so it costs one tiny draw call.
   const glow = new ShaderMaterial({
@@ -379,16 +385,16 @@ export function buildSpeaker(ctx: PropContext): { group: Group; glow: ShaderMate
       }`,
   });
   const glass = new Mesh(
-    new CircleGeometry(0.036, 48),
+    new CircleGeometry(0.0365, 96),
     new MeshPhysicalMaterial({ name: 'speaker-top', color: 0x050506, roughness: 0.14, clearcoat: 1, metalness: 0 }),
   );
   glass.rotation.x = -Math.PI / 2;
-  glass.position.y = 0.1548;
+  glass.position.y = 0.1552;
   group.add(glass);
-  const lit = new Mesh(new CircleGeometry(0.036, 48), glow);
+  const lit = new Mesh(new CircleGeometry(0.036, 96), glow);
   lit.name = 'speaker-glow';
   lit.rotation.x = -Math.PI / 2;
-  lit.position.y = 0.1551;
+  lit.position.y = 0.1555;
   lit.renderOrder = 3;
   group.add(lit);
   return { group, glow };
